@@ -300,6 +300,7 @@ async function detectProductionDelay(): Promise<number> {
         },
       },
     },
+    omit: { shopifyRawJson: true },
     include: {
       exceptions: {
         where: { type: "PRODUCTION_DELAY" },

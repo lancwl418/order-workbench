@@ -45,6 +45,9 @@ export async function GET(req: NextRequest) {
       orderBy: { [sortField]: params.dir },
       skip,
       take: params.limit,
+      // shopifyRawJson is 100-200KB per order and unused by any list page —
+      // shipping it on every poll was the bulk of Supabase egress.
+      omit: { shopifyRawJson: true },
       include: {
         orderItems: true,
         shipments: {
