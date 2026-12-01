@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
 
   const orders = await prisma.order.findMany({
     where: { id: { in: orderIds } },
+    omit: { shopifyRawJson: true },
     include: { orderItems: true },
   });
 
