@@ -1,0 +1,177 @@
+# 推单 Agent 工作手册（Push Agent Handbook）
+
+> 交接对象：负责"推送订单"日常工作的 AI agent。
+> 目标：每天检查推送白板，把能推的订单推给工厂，推不了的整理清楚向老板（用户）汇报。
+> 本文档不含任何密钥。密钥在项目 `.env` 里，由老板单独安全提供。
+
+---
+
+## 1. 业务一句话
+
+Shopify 店铺的坯衣（blanks）和印花成衣（printed apparel）订单，要推送给代工厂生产发货。本仓库（order-workbench，Next.js + Prisma + Supabase Postgres）就是管理这件事的系统。"白板" = 推送工作台 = 还没推完的订单清单。
+
+## 2. 供应商与路由
+
+| 供应商 key | 适配器 | 别名/vendor（订单行上的 vendor 字段） | 说明 |
+|---|---|---|---|
+| `xinfeiyang` | `fp` | Digiprint、鑫飞扬美履、xinfeiyang | 心飞扬 = "digit" = DigiPrint = FP ERP，**主力工厂** |
+| `jjspromo` | `riin` | JJS、jjspromo | |
+| `linmiao` | `linmiao` | linmiao、marco、林淼独立站 | 老板经常自己在后台操作这家 |
+
+路由规则在 `vendor_mappings` 表，代码里 `resolveSupplierGroups()` 自动按 vendor 分组。**同一订单不同 vendor 的行会被拆成多个供应商订单，这是正常的。**
+
+## 3. 系统访问方式
+
+### 方式 A（推荐，今天就是这么干的）：仓库内跑脚本
+
+前提：能在仓库根目录执行 `node` / `npx tsx`，`.env` 已就位。
+
+- 数据库：`DATABASE_URL`（Supabase pooler，应用同款连接）。直连用 `DIRECT_URL`（不一定通）。
+- 复用业务逻辑（强烈建议，不要自己拼 FP 请求）：
+
+```ts
+// scripts/_tmp-xxx.ts （临时脚本放 scripts/ 下，_tmp- 前缀，用完删除）
+import "dotenv/config";
+import { prisma } from "../src/lib/prisma";
+import { pushBlanksForOrder, pushPlacedSupplierPush, buildSupplierConsignee } from "../src/lib/suppliers/push-service";
+import { FpClient } from "../src/lib/suppliers/fp-client";
+// 运行：npx tsx scripts/_tmp-xxx.ts
+```
+
+### 方式 B：线上 HTTP API（推荐只读巡查方式，无需本地仓库）
+
+线上地址：`https://order-workbench.onrender.com`（部署在 Render）。
+只读接口支持 bearer token 鉴权：请求头 `Authorization: Bearer <AGENT_API_TOKEN>`（token 在 .env / Render 环境变量里，由老板提供，不在本文档）。
+
+- `GET /api/agent/overview` — **一次拿到全貌**：blanks + printed apparel 两个类目的白板统计（未推/已下单未推/部分/被拒）、全部待处理订单（含 items、SKU、vendor、push 记录、被拒原因 `lastError`——缺 SKU 信息就在这里）、未解决异常统计。巡查从这里开始。
+- `GET /api/blanks-orders?type=other|printed_apparel&filter=unpushed|placed|partial|rejected` — 白板明细（分页，细节下钻用）
+- `GET /api/exceptions?status=OPEN` — 异常列表
+
+写操作（下单/推送）**不开放 token 鉴权**，需要登录态：
+- `POST /api/orders/[id]/push-blanks` — 下单/推送（body 见 zod schema）
+- `POST /api/supplier-pushes/[id]/push` — 把"已下单未推送"的推到工厂
+
+bot 要执行推送时仍走方式 A（本地脚本），或整理清单报给老板操作。
+
+### FP 直连（只读查询用）
+
+```ts
+const s = await prisma.supplier.findFirst({ where: { key: "xinfeiyang" } });
+const client = new FpClient({
+  appKey: process.env[s.appKeyEnv],      // FP_XINFEIYANG_APP_KEY
+  secret: process.env[s.secretKeyEnv],   // FP_XINFEIYANG_SECRET_KEY
+  baseUrl: s.baseUrl,                    // 空则用 FP_API_URL
+});
+```
+
+注意：FP 按它自己的 typed model 重算签名，**传任何文档外的字段都会报"验签不通过"**。`getSkuStockInfo` 的参数形状未知（试过多种都验签失败），别浪费时间。
+
+## 4. 数据模型速查（Prisma）
+
+- `Order`：`shopifyOrderNumber`、`shippingAddress`(JSON)、`pushArchivedAt`（非空=归档，白板不显示）
+- `OrderItem`：`itemType`（`other`=坯衣 / `printed_apparel`=印花）、`sku`、`vendor`、`quantity`
+- `SupplierPush`：一次对某供应商的下单。`platformOid`（我们生成的厂侧单号，格式 `#5922-xinfeiyang`，重下加 `-1/-2`）、`itemIds`（覆盖哪些订单行）、`placedAt`、`pushedAt`（**空=已下单未推工厂**）、`orderStatus/orderStatusStr`
+- `SkuMapping`：我们 SKU → 工厂 SKU 的历史映射（每次成功推送自动回写）
+- `SupplierCatalogItem`：本地工厂目录（**不全，仅供参考**）
+
+**白板"待推"的定义**：订单行不在任何 push 的 `itemIds` 里 = 未下单；push 的 `pushedAt` 为空 = 已下单未推送。两者都算要处理。
+
+## 5. 推送流程与关键规则
+
+### FP（心飞扬）流程
+
+```
+placeOrder（异步，轮询 listPlaceOrderLog 确认建单）
+  → FP:150 待推送 → batchPushOrder（推工厂）
+  → FP:250 待确认 → 300 生产中 → 350 已发货 → (800 已关闭=终态/取消)
+  异常：400 反审中、"反审回电商" = 工厂打回，要人工处理
+```
+
+代码里一步到位：`pushBlanksForOrder({ mode: "place_and_push", ... })`。建单失败（如 SKU 不存在）会**干净失败**——FP 侧无订单、本地无 push 记录，可放心用真实下单当 SKU 校验。
+
+### 铁律（老板定的，违反要挨骂）
+
+1. **坯衣默认用工厂面单（ERP label）：`fpLogisticsType: 0`**。1/4 是自己传面单，不要用，除非老板说。
+2. **印花成衣（printed_apparel）只 `mode: "place"`，绝不自动推工厂**，推送前必须老板确认。印花还需要 printCode、打印宽度、素材图上传，见 `src/lib/suppliers/fp.ts`。
+3. **缺 SKU / 缺颜色不要擅自换款换色**。整理清单（款号/颜色/尺码/数量/订单号）发给老板去问工厂。老板点头的近似色才能换（例：Mustard→Earth Yellow 曾被提议，尚未批准）。
+4. **拆单要老板同意**。订单里部分 SKU 能推部分不能时，默认整单等，问老板"拆推还是等"。
+5. 收件人缺电话 → 占位号 `1111111111`（既有惯例）。FP 必须有邮编，缺邮编问老板。
+6. FP 订单"已关闭(800)" → 惯例是 `replace: true` 重下（platformOid 自动加 `-1`），但**先问老板为什么被关**，连续被关说明有问题。
+7. 临时脚本一律 `scripts/_tmp-*`，跑完删掉。不改动业务代码。
+
+### SKU 映射规则
+
+- **FP**：`factorySku` = systemSku，一般就是我们的 SKU 原样（如 `ZS1005-Black-M`）。先查 `SkuMapping` 表的历史映射，再看 `querySpuList`（注意：**代发款不出现在 SPU 列表里但照样能下单**，列表查不到≠不存在，下单试了才算数）。无印花坯衣只需 systemSku + 数量。
+- **已确认的命名差异**（2026-12-03 和工厂核对过，均为老板批准）：
+  | 我们的 SKU | FP systemSku |
+  |---|---|
+  | `ZS1001-Forest-*` | `ZS1001-Forest Green-*` |
+  | `3719-Carolina Blue-*` | `3719-Light Blue-*` |
+  | `64000CVC-Pitch Black-*` | `64000-Black-*`（FP 无 CVC 款，工厂指定替代） |
+  | `64000CVC-Slate-*` | `64000-Natural-*`（工厂说最接近自然色） |
+- **JJS（riin）**：`factorySku` = 我们 SKU 原样，但必须拆 `styleCode`（款号前缀如 B3）、`colorCode`、`sizeCode`，craftType 1。
+- **Linmiao**：必须有非空效果图（代码会自动兜底变体图）。
+
+### 状态查询（三种方式）
+
+**① 查本地库（最常用，cron 每隔几分钟自动同步厂侧状态）**
+
+```ts
+const pushes = await prisma.supplierPush.findMany({
+  where: { order: { shopifyOrderNumber: { contains: "5965" } } },
+  include: { supplier: true },
+});
+// 关键字段：placedAt(下单时间)、pushedAt(空=还没推工厂)、
+// orderStatus/orderStatusStr(厂侧状态)、statusSyncedAt(上次同步时间)、
+// trackingNumber/carrier/waybillUrl(出货后)、lastError(最近错误)
+```
+
+**② 手动触发一轮状态同步**（本地数据太旧时）
+
+```ts
+import { syncSupplierStatuses } from "../src/lib/suppliers/push-service";
+await syncSupplierStatuses();                    // 全量
+await syncSupplierStatuses({ orderId: "..." });  // 单个订单
+// 顺带会抓物流单号并自动回传 Shopify 发货
+```
+
+**③ 直查 FP 实时状态**（怀疑同步不准时）
+
+```ts
+const res = await client.listOrderInfo(["#5965-xinfeiyang"], { pageIndex: 1, pageSize: 5 });
+// 返回 orderStatus、channelName(物流渠道)、trackingNumber、pushTime 等
+const log = await client.listPlaceOrderLog(["#5965-xinfeiyang"]); // 建单成败及失败原因
+```
+
+**FP 状态码对照**：
+
+| 码 | 含义 | 要做什么 |
+|---|---|---|
+| 物流匹配中 | ERP 在匹配物流渠道 | 等；超过 1 小时报告老板 |
+| 150 待推送 | 可以推工厂了 | `pushPlacedSupplierPush` |
+| 250 待确认 / 300 生产中 | 正常流转 | 不用管 |
+| 350 已发货 | 有物流单号 | cron 会自动回传 Shopify |
+| 400 反审中 / 反审回电商 | 工厂打回 | **报告老板** |
+| 800 已关闭 | 订单被关 | **报告老板**，批准后 replace 重下 |
+
+## 6. 日常工作清单（SOP）
+
+1. 扫白板（两个 itemType 都扫），列出：未下单的行（按 vendor 分组）+ 已下单未推送的 push + 反审/被关的 push。
+2. 对 FP 的货：先查 `SkuMapping` 历史 → 再对 `querySpuList` → 有把握的直接 `place_and_push` + `fpLogisticsType: 0`，让 FP 建单校验兜底。
+3. 失败的按原因分类：`systemSku not exist` → 进缺货清单问老板；地址问题 → 问老板；其它报错原文抄给老板。
+4. 推完复扫白板核对，向老板汇报：推成了哪些（platformOid + 内容）、卡住哪些（原因 + 需要老板做什么决定）。
+5. 状态同步有 cron（`syncSupplierStatuses`），一般不用手动。反审回电商的单会出现在白板 rejected 过滤器里，发现了就报告。
+
+## 7. 遗留现状（截至 2026-12-03 晚，接手后第一件事就是核实这些）
+
+- **接手当天必查**：`#5965-xinfeiyang`（10 件）和 `#5957-xinfeiyang`（3 件）建单成功但卡在 FP「物流匹配中」，还没推送到工厂（`pushedAt` 为空）。到「待推送(150)」后用 `pushPlacedSupplierPush` 或后台「重新推送」按钮推掉；若长时间（>1小时）还在物流匹配，让老板去 FP 后台看物流渠道异常。
+- **#5946**：`ZS9001-Mustard-3XL×1、ZS9001-Black Camo-2XL×1` 等工厂加色（Mustard 最接近 FP 的 Earth Yellow，未获批准；Black Camo 迷彩 FP 完全没有）。
+- **#5894**：1 件 ZS1001-Light Pink-M 挂在一个已关闭的 FP 单上，重不重下等老板定；`#5894-linmiao-2` 在"分销待推送"，林淼的事老板自己管。
+- **#5664**（JJS）：厂侧订单已关闭，没重下过，等老板定。
+
+## 8. 需要老板提供给新 agent 的东西
+
+1. 仓库访问权（本 repo）+ 能执行 `node`/`npx tsx` 的环境
+2. `.env` 文件（**安全渠道单独给，不要进 git / 聊天记录**），最少需要：
+   `DATABASE_URL`、`FP_API_URL`、`FP_XINFEIYANG_APP_KEY`、`FP_XINFEIYANG_SECRET_KEY`、`RIIN_API_URL`、`RIIN_JJSPROMO_SECRET_KEY`（linmiao 相关同理；跑全套还需 Shopify 的几个变量，见 `.env` 变量名清单）
+3. 一个和老板沟通的渠道（有问题随时问，参考第 5 节铁律里"要问"的场景）

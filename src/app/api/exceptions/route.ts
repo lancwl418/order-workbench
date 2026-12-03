@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { isAgentAuthorized } from "@/lib/agent-auth";
 import { prisma } from "@/lib/prisma";
 import { exceptionQuerySchema } from "@/lib/validators";
 import type { Prisma } from "@prisma/client";
@@ -10,8 +10,7 @@ import type { Prisma } from "@prisma/client";
  * List exceptions with filtering and pagination.
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAgentAuthorized(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
