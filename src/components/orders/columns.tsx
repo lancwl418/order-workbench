@@ -777,6 +777,7 @@ export function createColumns(opts: {
         const printStatus = row.original.printStatus;
         const id = row.original.id;
         const loading = opts.loadingId === id;
+        const cancelled = row.original.internalStatus === "CANCELLED";
         const extraFiles = Array.isArray(row.original.extraPrintFiles) ? row.original.extraPrintFiles as unknown[] : [];
         const hasPrintFiles = row.original.orderItems.some(
           (item) => item.designFileUrl
@@ -785,7 +786,9 @@ export function createColumns(opts: {
 
         const renderBadge = (s: string) => {
           if (s === "NONE") return <span className="text-muted-foreground text-sm">-</span>;
-          const colors = PRINT_STATUS_COLORS[s] || { bg: "bg-gray-100", text: "text-gray-500" };
+          const colors = cancelled
+            ? { bg: "bg-gray-100", text: "text-gray-400" }
+            : PRINT_STATUS_COLORS[s] || { bg: "bg-gray-100", text: "text-gray-500" };
           return (
             <Badge variant="outline" className={`${colors.bg} ${colors.text} border-0 text-xs`}>
               {t.printLabels[s] || s}
@@ -801,9 +804,9 @@ export function createColumns(opts: {
                 opts.onPrintStatusChange!(id, v);
               }
             }}
-            disabled={loading}
+            disabled={loading || cancelled}
           >
-            <SelectTrigger className="h-7 w-auto border-0 bg-transparent p-0 shadow-none focus:ring-0 [&>svg]:hidden">
+            <SelectTrigger className="h-7 w-auto border-0 bg-transparent p-0 shadow-none focus:ring-0 disabled:opacity-100 [&>svg]:hidden">
               {loading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
@@ -838,7 +841,7 @@ export function createColumns(opts: {
               <Button
                 size="xs"
                 variant="outline"
-                disabled={loading}
+                disabled={loading || cancelled}
                 onClick={() => opts.onPrintStatusChange!(id, "IN_QUEUE")}
               >
                 {loading ? (
@@ -855,7 +858,7 @@ export function createColumns(opts: {
               <Button
                 size="xs"
                 variant="outline"
-                disabled={loading}
+                disabled={loading || cancelled}
                 onClick={() => opts.onPrintStatusChange!(id, "IN_QUEUE")}
               >
                 {loading ? (
