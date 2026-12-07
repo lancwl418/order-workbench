@@ -186,14 +186,16 @@ describe("buildFpPlaceOrderParams", () => {
     expect(g.productionImages).toEqual([
       {
         printCode: "front",
-        productionImageName: fpImageName("item1", 0),
+        // FP stores the upload with the file extension appended; the
+        // reference must match the stored name.
+        productionImageName: `${fpImageName("item1", 0)}.png`,
         widthInBlueMask: 25,
         thumbUrl: "https://cdn.example.com/effect.png",
       },
     ]);
   });
 
-  it("passes the own-label logistics type through", () => {
+it("passes the own-label logistics type through", () => {
     const params = buildFpPlaceOrderParams(makeInput({ fpLogisticsType: 1 }));
     expect(params.logisticsType).toBe(1);
   });
@@ -213,7 +215,7 @@ describe("validateFpOrderInput", () => {
     input.consignee.postCode = "";
     expect(validateFpOrderInput(input)).toMatch(/post code/i);
   });
-  it("requires print code + width for printed items", () => {
+  it("requires print code + width for printed items (FP rejects width<=0 at creation)", () => {
     const input = makeInput();
     input.items[0] = {
       ...input.items[0],
@@ -221,9 +223,9 @@ describe("validateFpOrderInput", () => {
       printImageUrls: ["https://cdn.example.com/print.png"],
     };
     expect(validateFpOrderInput(input)).toMatch(/print position code/i);
-    input.items[0].fpPrintCode = "front";
+    input.items[0].fpPrintCode = "5";
     expect(validateFpOrderInput(input)).toMatch(/print width/i);
-    input.items[0].fpPrintWidth = 25;
+    input.items[0].fpPrintWidth = 24;
     expect(validateFpOrderInput(input)).toBeNull();
   });
 });
