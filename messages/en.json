@@ -807,7 +807,7 @@
     "rejectionResolvedBadge": "Resolved",
     "rejectionHandling": "Marked as handling",
     "rejectionResolved": "Marked as resolved",
-    "needFpPrintFields": "\"{title}\" is set to print — fill the FP print code and print width",
+    "needFpPrintFields": "\"{title}\" is set to print — fill the FP print code and print width (cm)",
     "fpLogistics": "FP logistics mode (Xinfeiyang)",
     "fpLogisticsSystem": "ERP-assigned logistics",
     "fpLogisticsOwnLabel": "Own label — delayed upload (shows 延)",

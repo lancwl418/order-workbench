@@ -272,13 +272,13 @@ export class FpClient {
   }
 
   /**
-   * Upload a production/thumb image into the FP asset center. The exact
-   * schema needs verification against Apifox during联调 — current assumption:
-   * URL-based upload with a folder + target name.
+   * Upload a production/thumb image into the FP asset center (verified live
+   * 2026-12-03). Both folder and name are required; FP appends the file
+   * extension to the stored imageName (name "x" → "x.png").
    */
   uploadMaterialImage(params: {
-    materialImageFolderName?: string;
-    imageName: string;
+    materialImageFolderName: string;
+    materialImageName: string;
     imageUrl: string;
   }): Promise<FpResponse<unknown>> {
     return this.post("uploadMaterialImage", params);

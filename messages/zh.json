@@ -807,7 +807,7 @@
     "rejectionResolvedBadge": "已处理",
     "rejectionHandling": "已标记为处理中",
     "rejectionResolved": "已标记为已处理",
-    "needFpPrintFields": "「{title}」要打印,需填 FP 印位代码和打印宽度",
+    "needFpPrintFields": "「{title}」要打印,需填 FP 印位代码和打印宽度(cm)",
     "fpLogistics": "FP 物流模式(鑫飞扬)",
     "fpLogisticsSystem": "ERP 安排物流",
     "fpLogisticsOwnLabel": "自备面单-延迟上传(订单标「延」)",

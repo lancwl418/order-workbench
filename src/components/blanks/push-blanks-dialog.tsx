@@ -94,6 +94,11 @@ function parseSkuParts(sku: string | null): { color: string; size: string } {
   return { color: parts.slice(1, -1).join("-"), size: parts[parts.length - 1] };
 }
 
+/** Our POD products carry a "-pod" SKU suffix that no factory SKU uses. */
+function stripPodSuffix(sku: string | null): string | null {
+  return sku === null ? null : sku.replace(/-pod$/i, "");
+}
+
 function splitUrls(text: string): string[] {
   return text.split(",").map((s) => s.trim()).filter(Boolean);
 }
@@ -153,7 +158,8 @@ export function PushBlanksDialog({
           // Items already placed at a supplier can't be placed again
           selected: !item.supplierOrderNo && !!item.supplier,
           supplierId: item.supplier?.id ?? "",
-          factorySku: item.prefill?.factorySku ?? item.sku ?? "",
+          // "-pod" is our Shopify-side marker, not part of any factory SKU
+          factorySku: item.prefill?.factorySku ?? stripPodSuffix(item.sku) ?? "",
           sizeCode: item.prefill?.factorySize ?? (parseSizeFromVariant(item.variantTitle) || parseSkuParts(item.sku).size),
           colorCode: item.prefill?.factoryColor ?? (parseColorFromVariant(item.variantTitle) || parseSkuParts(item.sku).color),
           styleCode: item.prefill?.factoryStyle ?? "",
@@ -251,7 +257,8 @@ export function PushBlanksDialog({
       const isFp = formAdapterType(f) === "fp";
       if (isFp) {
         // FP identifies the product by systemSku alone; printed items need
-        // the FP print-position code and print width instead.
+        // the FP print-position code and print width (FP rejects creation
+        // without a positive widthInBlueMask).
         if (f.shouldPrint && (!f.fpPrintCode.trim() || !(parseFloat(f.fpPrintWidth) > 0))) {
           toast.error(t("needFpPrintFields", { title: itemTitle }));
           return null;
@@ -788,7 +795,7 @@ export function PushBlanksDialog({
                                         <Input
                                           value={f.fpPrintCode}
                                           onChange={(e) => updateForm(item.id, { fpPrintCode: e.target.value })}
-                                          placeholder="front"
+                                          placeholder="5 (=Front-Regular)"
                                           className="h-8 text-sm font-mono"
                                         />
                                       </div>

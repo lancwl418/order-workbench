@@ -368,7 +368,8 @@ export async function pushBlanksForOrder(opts: {
       }
       if (isFp) {
         // FP identifies the product by systemSku alone; size/color live
-        // inside it. Printed items need the FP print position + width.
+        // inside it. Printed items need the FP print position + width —
+        // verified live: FP rejects creation when widthInBlueMask is absent.
         if (input.shouldPrint && (!input.fpPrintCode?.trim() || !input.fpPrintWidth)) {
           return {
             results: [],

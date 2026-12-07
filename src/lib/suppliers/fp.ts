@@ -83,6 +83,16 @@ export function fpImageName(orderItemId: string, index: number): string {
 }
 
 /**
+ * FP stores an uploaded asset under `<materialImageName><ext>` (extension
+ * appended from the file), and placeOrder's productionImageName must match
+ * the STORED name — referencing the bare name fails with "images is empty".
+ */
+export function fpImageExt(url: string): string {
+  const m = url.split("?")[0].match(/\.(png|jpe?g|webp|gif|tiff?)$/i);
+  return m ? m[0].toLowerCase() : ".png";
+}
+
+/**
  * FP's gateway appears to rewrite HTML-special characters before verifying
  * the signature (验签不通过 on bodies containing e.g. "Men's"), so free-text
  * fields must not carry them. Unverified against FP's backend — see the
@@ -125,9 +135,9 @@ export function buildFpPlaceOrderParams(input: SupplierOrderInput): FpPlaceOrder
       systemSku: item.factorySku,
       productProcessId: item.craftType,
       goodsName: fpSafeText(item.title),
-      productionImages: item.printImageUrls.map((_, i) => ({
+      productionImages: item.printImageUrls.map((url, i) => ({
         printCode: item.fpPrintCode!,
-        productionImageName: fpImageName(item.orderItemId, i),
+        productionImageName: fpImageName(item.orderItemId, i) + fpImageExt(url),
         widthInBlueMask: item.fpPrintWidth,
         thumbUrl: item.effectImageUrls[0],
       })),
@@ -169,8 +179,10 @@ export function validateFpOrderInput(input: SupplierOrderInput): string | null {
       if (!item.fpPrintCode?.trim()) {
         return `Item "${item.title}" is set to print but has no FP print position code`;
       }
+      // Verified live 2026-12-03: FP rejects creation without a positive
+      // width ("目标印刷宽度、蓝框尺寸和素材像素宽高必须大于0").
       if (!item.fpPrintWidth || item.fpPrintWidth <= 0) {
-        return `Item "${item.title}" is set to print but has no print width`;
+        return `Item "${item.title}" is set to print but has no print width (cm)`;
       }
       if (item.printImageUrls.length === 0) {
         return `Item "${item.title}" is set to print but has no print image`;
@@ -221,7 +233,10 @@ export class FpAdapter implements SupplierAdapter {
       if (!item.shouldPrint) continue;
       for (const [i, url] of item.printImageUrls.entries()) {
         await this.client.uploadMaterialImage({
-          imageName: fpImageName(item.orderItemId, i),
+          // Required by FP ("素材图库文件夹名称不能为空") — the asset-center
+          // folder our uploads land in.
+          materialImageFolderName: process.env.FP_MATERIAL_FOLDER_NAME || "order-workbench",
+          materialImageName: fpImageName(item.orderItemId, i),
           imageUrl: url,
         });
       }
