@@ -8,8 +8,10 @@ import { fetchOrderById, transformShopifyOrderWithProducts } from "./orders";
  * (i.e. originalDesignFileUrl is null). If the user replaced a file,
  * we respect their replacement and skip that item.
  *
- * Also promotes an item to ready_print when the fresh classification says so
- * (e.g. the product was tagged `readyprint` after the order synced).
+ * Also promotes an item when the fresh classification says so: to ready_print
+ * (e.g. the product was tagged `readyprint` after the order synced) or from
+ * "other" to printed_apparel (the product type was set after the sync), and
+ * refreshes the printed-apparel mockup image.
  *
  * Returns the number of items updated.
  */
@@ -26,6 +28,7 @@ export async function refreshPrintFileUrls(orderId: string): Promise<number> {
           soldPerSheet: true,
           designFileUrl: true,
           designFileUrls: true,
+          mockupUrl: true,
           originalDesignFileUrl: true,
         },
       },
@@ -50,6 +53,7 @@ export async function refreshPrintFileUrls(orderId: string): Promise<number> {
     {
       designFileUrl: string | null;
       designFileUrls: string[];
+      mockupUrl: string | null;
       itemType: string;
       soldPerSheet: boolean;
     }
@@ -58,6 +62,7 @@ export async function refreshPrintFileUrls(orderId: string): Promise<number> {
     freshMap.set(item.shopifyLineItemId, {
       designFileUrl: item.designFileUrl,
       designFileUrls: item.designFileUrls,
+      mockupUrl: item.mockupUrl ?? null,
       itemType: item.itemType,
       soldPerSheet: item.soldPerSheet,
     });
@@ -72,24 +77,31 @@ export async function refreshPrintFileUrls(orderId: string): Promise<number> {
     if (dbItem.originalDesignFileUrl) continue;
 
     const fresh = freshMap.get(dbItem.shopifyLineItemId);
-    if (!fresh?.designFileUrl) continue;
+    if (!fresh) continue;
 
+    // A null fresh URL means Shopify has no file (metafield/property removed
+    // or never set) — keep whatever we have rather than clearing it.
+    const hasFreshFile = !!fresh.designFileUrl;
     const freshUrls = fresh.designFileUrls ?? [];
-    const urlChanged = fresh.designFileUrl !== dbItem.designFileUrl;
+    const urlChanged = hasFreshFile && fresh.designFileUrl !== dbItem.designFileUrl;
     const urlsChanged =
-      freshUrls.join("\n") !== (dbItem.designFileUrls ?? []).join("\n");
+      hasFreshFile && freshUrls.join("\n") !== (dbItem.designFileUrls ?? []).join("\n");
     const typeChanged =
-      fresh.itemType === "ready_print" && dbItem.itemType !== "ready_print";
+      (fresh.itemType === "ready_print" && dbItem.itemType !== "ready_print") ||
+      (fresh.itemType === "printed_apparel" && dbItem.itemType === "other");
+    const mockupChanged = !!fresh.mockupUrl && fresh.mockupUrl !== dbItem.mockupUrl;
     // Backfill: orders ingested before the flag existed pick it up here
     const soldPerSheetChanged = fresh.soldPerSheet !== dbItem.soldPerSheet;
 
-    if (urlChanged || urlsChanged || typeChanged || soldPerSheetChanged) {
+    if (urlChanged || urlsChanged || typeChanged || mockupChanged || soldPerSheetChanged) {
       await prisma.orderItem.update({
         where: { id: dbItem.id },
         data: {
-          designFileUrl: fresh.designFileUrl,
-          designFileUrls: freshUrls,
+          ...(hasFreshFile
+            ? { designFileUrl: fresh.designFileUrl, designFileUrls: freshUrls }
+            : {}),
           ...(typeChanged ? { itemType: fresh.itemType } : {}),
+          ...(mockupChanged ? { mockupUrl: fresh.mockupUrl } : {}),
           ...(soldPerSheetChanged ? { soldPerSheet: fresh.soldPerSheet } : {}),
         },
       });

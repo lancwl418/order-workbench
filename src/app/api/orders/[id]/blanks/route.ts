@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSupplierGroups } from "@/lib/suppliers/push-service";
 import { normalizeVendor } from "@/lib/suppliers/types";
+import { refreshPrintFileUrls } from "@/lib/shopify/refresh-print-urls";
 
 const REQUIRED_CONSIGNEE_FIELDS = ["name", "phone", "address", "city", "province", "country"] as const;
 
@@ -24,6 +25,18 @@ export async function GET(
   const itemType =
     new URL(req.url).searchParams.get("type") === "printed_apparel" ? "printed_apparel" : "other";
   const { id: orderId } = await params;
+
+  // Printed apparel design files live in Shopify (custom.print_image) and are
+  // often uploaded after the order synced — re-fetch before prefilling the
+  // dialog so it offers the current file, not the one from the last sync.
+  if (itemType === "printed_apparel") {
+    try {
+      await refreshPrintFileUrls(orderId);
+    } catch (e) {
+      console.error("Printed apparel design file refresh failed:", e);
+    }
+  }
+
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {

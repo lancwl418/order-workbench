@@ -3,6 +3,7 @@ import type { OrderItem, Supplier, SupplierPush } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getVariantImageUrl } from "@/lib/shopify/product-images";
 import { pushFulfillmentToShopify } from "@/lib/shopify/fulfillments";
+import { refreshPrintFileUrls } from "@/lib/shopify/refresh-print-urls";
 import { ensureBlanksSplit } from "@/lib/orders/blanks-split";
 import { getAdapter } from "./registry";
 import {
@@ -151,6 +152,12 @@ export async function resolveSupplierGroups(
   }
 
   return { groups: [...bySupplier.values()], unroutable };
+}
+
+/** An item's design file as a url list — the same shape the dialog prefills
+ * (the multi-url list when present, else the single url). */
+function designUrlList(url: string | null, urls: string[]): string[] {
+  return urls.length > 1 ? urls : url ? [url] : [];
 }
 
 function toSupplierItemInput(item: OrderItem, m: BlanksItemInput): SupplierOrderItemInput {
@@ -312,6 +319,35 @@ export async function pushBlanksForOrder(opts: {
         } as Prisma.InputJsonValue,
       },
     });
+  }
+
+  // Printed apparel: the design file lives in Shopify (custom.print_image)
+  // and may have been uploaded or replaced after the last sync — re-fetch at
+  // push time so the factory gets the current file. Submitted print images
+  // that are empty or still match the stored prefill are swapped for the
+  // fresh values; anything the operator typed by hand is kept.
+  if (opts.itemType === "printed_apparel") {
+    const staleUrls = new Map(
+      order.orderItems.map((i) => [i.id, designUrlList(i.designFileUrl, i.designFileUrls)])
+    );
+    try {
+      await refreshPrintFileUrls(orderId);
+      order.orderItems = await prisma.orderItem.findMany({ where: { orderId: order.id } });
+    } catch (e) {
+      console.error("Printed apparel design file refresh failed, using stored values:", e);
+    }
+    const freshById = new Map(order.orderItems.map((i) => [i.id, i]));
+    for (const m of items) {
+      const fresh = freshById.get(m.orderItemId);
+      if (!fresh) continue;
+      const freshUrls = designUrlList(fresh.designFileUrl, fresh.designFileUrls);
+      if (freshUrls.length === 0) continue;
+      const submitted = m.imageUrls ?? [];
+      const untouched =
+        submitted.length === 0 ||
+        submitted.join("\n") === (staleUrls.get(m.orderItemId) ?? []).join("\n");
+      if (untouched) m.imageUrls = freshUrls;
+    }
   }
 
   const itemById = new Map(order.orderItems.map((i) => [i.id, i]));

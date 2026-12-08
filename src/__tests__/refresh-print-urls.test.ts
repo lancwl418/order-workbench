@@ -202,6 +202,85 @@ describe("refreshPrintFileUrls", () => {
     });
   });
 
+  it("picks up a printed apparel design file uploaded after the sync", async () => {
+    mockFindUnique.mockResolvedValue({
+      shopifyOrderId: "12345",
+      orderItems: [
+        {
+          id: "item1",
+          shopifyLineItemId: "li1",
+          itemType: "printed_apparel",
+          designFileUrl: null,
+          designFileUrls: [],
+          mockupUrl: "https://x/mockup.png",
+          originalDesignFileUrl: null,
+        },
+      ],
+    });
+    mockFetchOrderById.mockResolvedValue({
+      _freshItems: [
+        {
+          shopifyLineItemId: "li1",
+          itemType: "printed_apparel",
+          designFileUrl: "https://x/print.png",
+          designFileUrls: [],
+          mockupUrl: "https://x/mockup.png",
+        },
+      ],
+    });
+    mockUpdate.mockResolvedValue({});
+
+    const count = await refreshPrintFileUrls("order1");
+
+    expect(count).toBe(1);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: "item1" },
+      data: { designFileUrl: "https://x/print.png", designFileUrls: [] },
+    });
+  });
+
+  it("promotes other → printed_apparel and refreshes the mockup", async () => {
+    mockFindUnique.mockResolvedValue({
+      shopifyOrderId: "12345",
+      orderItems: [
+        {
+          id: "item1",
+          shopifyLineItemId: "li1",
+          itemType: "other",
+          designFileUrl: null,
+          designFileUrls: [],
+          mockupUrl: null,
+          originalDesignFileUrl: null,
+        },
+      ],
+    });
+    mockFetchOrderById.mockResolvedValue({
+      _freshItems: [
+        {
+          shopifyLineItemId: "li1",
+          itemType: "printed_apparel",
+          designFileUrl: "https://x/print.png",
+          designFileUrls: [],
+          mockupUrl: "https://x/mockup.png",
+        },
+      ],
+    });
+    mockUpdate.mockResolvedValue({});
+
+    const count = await refreshPrintFileUrls("order1");
+
+    expect(count).toBe(1);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: "item1" },
+      data: {
+        designFileUrl: "https://x/print.png",
+        designFileUrls: [],
+        itemType: "printed_apparel",
+        mockupUrl: "https://x/mockup.png",
+      },
+    });
+  });
+
   it("does NOT update when Shopify returns null URL", async () => {
     mockFindUnique.mockResolvedValue({
       shopifyOrderId: "12345",

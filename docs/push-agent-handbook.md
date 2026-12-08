@@ -109,6 +109,8 @@ placeOrder（异步，轮询 listPlaceOrderLog 确认建单）
   | `3719-Carolina Blue-*` | `3719-Light Blue-*` |
   | `64000CVC-Pitch Black-*` | `64000-Black-*`（FP 无 CVC 款，工厂指定替代） |
   | `64000CVC-Slate-*` | `64000-Natural-*`（工厂说最接近自然色） |
+  | `ZS9001-Mustard-*` | `ZS9001-Earth Yellow-*`（老板 12-07 批准,#5946 已推） |
+  | `G5000-*`（成人 Gildan 5000） | `DG015-*`（工厂 12-07 确认同款） |
 - **JJS（riin）**：`factorySku` = 我们 SKU 原样，但必须拆 `styleCode`（款号前缀如 B3）、`colorCode`、`sizeCode`，craftType 1。
 - **Linmiao**：必须有非空效果图（代码会自动兜底变体图）。
 
@@ -162,7 +164,17 @@ const log = await client.listPlaceOrderLog(["#5965-xinfeiyang"]); // 建单成�
 4. 推完复扫白板核对，向老板汇报：推成了哪些（platformOid + 内容）、卡住哪些（原因 + 需要老板做什么决定）。
 5. 状态同步有 cron（`syncSupplierStatuses`），一般不用手动。反审回电商的单会出现在白板 rejected 过滤器里，发现了就报告。
 
-## 7. 遗留现状（截至 2026-12-03 晚，接手后第一件事就是核实这些）
+## 7. 遗留现状（截至 2026-12-07，接手后第一件事就是核实这些）
+
+- **印花成衣（printed_apparel）已跑通首单**：`#5998-xinfeiyang` 2026-12-07 建单+推送成功（ERP 面单,FP 250 待确认,USPS Ground Advance）。可用参数:`fpPrintCode: "5"`（正面常规,数字码,查 `queryPrintPosition`）、`fpPrintWidth` 单位 cm、craftType 1、`fpLogisticsType: 0`。**systemSku 要用 FP 目录的颜色全名**（我们 `18000-11-Na-3XL-pod` → FP `18000-Navy-3XL`,中间数字是设计编号不是颜色,颜色从 variantTitle 解析）。查目录:`npx tsx scripts/_tmp-check-sku.ts <关键词>`。
+- **G5000 = DG015**(工厂 12-07 确认):我们 SKU 的 G5000 一律映射成 FP 的 `DG015-{颜色}-{码}`。`#5999-xinfeiyang`(DG015-Light Pink-L)、`#5997-xinfeiyang`(含 DG015-White-M、ZS1005-Royal-M)已据此推送成功,SkuMapping 已自动回写。
+- **IND4000 FP 没有**(12-07 下单验证 systemSku not exist)——#6059(Black L/XL)进缺货清单。
+- **#5948 反审中(FP:400)**:工厂打回,要老板处理。#5957 已发货、#5965 生产中(旧遗留已解决)。
+- **#6046 没有收货地址**(DG013×2,可能是自提单?)——没法下单,DG013 是否还在 FP 也验证不了(目录里已消失)。问老板。
+- **#6014、#6023（3件）、#6063（2件）**:商品在 Shopify 上没挂 `custom.print_image` 印花图 metafield(实时查过),等老板补图后直接重推即可。**12-08 起系统会自动重抓设计图**:推送 printed_apparel 时(以及推送弹窗打开时)服务端会实时从 Shopify 重抓 `custom.print_image` 并回填 order_items——`imageUrls` 传空或传的还是旧库值都会自动换成最新图,不需要手动回填 metafield;只有手动填了不同 URL 才会保留手填值。
+- **12-07 坯衣扫单**:已推 #6009/#6021/#6032/#6035/#6060。已下单但卡「物流匹配」的三单原因(DigiPrint 后台在线订单→物流匹配子分类可见,悬停红字看全文):**#6008** 计费重量 10.6kg 的区间无渠道价格(GOFO/USPS,要心飞扬维护渠道价);**#6030** DG302-Sport Grey-3-6M 未配置客户组 SKU 独立价格(要心飞扬配价);**#6043** 产品库存不足(18500-Royal-XL、DF009-Charcoal-2XL)。供应商处理完后 FP 重新匹配到 150,再 `pushPlacedSupplierPush` 推掉。
+- **地址没电话的单**(#6009/#6021/#6046/#6052 曾误报"没地址"):`buildSupplierConsignee` 电话为空会返回 null,看起来像整个地址缺失——实际地址齐全,手动组装 consignee 用占位号 1111111111 即可。
+- **JJS:A10-Red-onesize 不存在或未启用**,#6052-jjspromo 已下单未推送,等 JJS 补编码后重推(A10-Black 正常)。
 
 - **接手当天必查**：`#5965-xinfeiyang`（10 件）和 `#5957-xinfeiyang`（3 件）建单成功但卡在 FP「物流匹配中」，还没推送到工厂（`pushedAt` 为空）。到「待推送(150)」后用 `pushPlacedSupplierPush` 或后台「重新推送」按钮推掉；若长时间（>1小时）还在物流匹配，让老板去 FP 后台看物流渠道异常。
 - **#5946**：`ZS9001-Mustard-3XL×1、ZS9001-Black Camo-2XL×1` 等工厂加色（Mustard 最接近 FP 的 Earth Yellow，未获批准；Black Camo 迷彩 FP 完全没有）。
