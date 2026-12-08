@@ -125,6 +125,22 @@ export async function POST(req: NextRequest) {
           },
         });
 
+        // A line whose file was replaced here (by hand, or by a push from the
+        // gangsheet app) keeps it: Shopify still lists the customer's file,
+        // and writing that back would silently undo the replacement. Same
+        // rule as refreshPrintFileUrls.
+        const replacedLines = new Set(
+          (
+            await prisma.orderItem.findMany({
+              where: {
+                orderId: upsertedOrder.id,
+                originalDesignFileUrl: { not: null },
+              },
+              select: { shopifyLineItemId: true },
+            })
+          ).map((line) => line.shopifyLineItemId)
+        );
+
         // Upsert line items
         for (const item of items) {
           await prisma.orderItem.upsert({
@@ -140,8 +156,12 @@ export async function POST(req: NextRequest) {
               vendor: item.vendor,
               quantity: item.quantity,
               price: item.price,
-              designFileUrl: item.designFileUrl,
-              designFileUrls: item.designFileUrls,
+              ...(replacedLines.has(item.shopifyLineItemId)
+                ? {}
+                : {
+                    designFileUrl: item.designFileUrl,
+                    designFileUrls: item.designFileUrls,
+                  }),
               mockupUrl: item.mockupUrl ?? undefined,
               itemType: item.itemType,
               soldPerSheet: item.soldPerSheet,
