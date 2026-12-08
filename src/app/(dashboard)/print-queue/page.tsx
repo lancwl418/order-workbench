@@ -77,7 +77,7 @@ function PrintFileCellActions({
     for (const extra of extraPrintFilesOf(order.extraPrintFiles)) {
       if (!seen.has(extra.url)) {
         seen.add(extra.url);
-        groups.push({ url: extra.url, label: extra.filename, itemIds: [], originalUrl: null, copies: 1 });
+        groups.push({ url: extra.url, label: extra.filename, itemIds: [], originalUrl: null, originals: [], copies: 1 });
       }
     }
     return groups;

@@ -27,12 +27,28 @@ function itemUrls(item: PrintFileItem): string[] {
   return item.designFileUrl ? [item.designFileUrl] : [];
 }
 
+/** A file that a source replaced, with the order line(s) it was the file of. */
+export interface ReplacedOriginal {
+  url: string;
+  label: string;
+  itemIds: string[];
+}
+
 /** One design URL shared by one or more order items. */
 export interface PrintFileSource {
   url: string;
   label: string;
   itemIds: string[];
   originalUrl: string | null;
+  /**
+   * Every file this source replaced, each with the lines it belonged to.
+   * A gangsheet-app push points all of an order's gangsheet lines at one
+   * sheet, so one source can stand in for several customer files: each of
+   * them must stay visible, and on a revert each line must go back to its
+   * own. `originalUrl` is only the first line's — it pairs one current file
+   * with one original and says nothing about the others.
+   */
+  originals: ReplacedOriginal[];
   /**
    * How many copies of the sheet to print. Ready to Print gang sheets are
    * sold per sheet, so quantity 3 = three copies of the same image; every
@@ -65,21 +81,34 @@ export function groupPrintFileSources(items: PrintFileItem[]): PrintFileSource[]
         (item.soldPerSheet === true && isDirectImageUrl(url));
       const baseLabel = item.variantTitle || item.title;
       const label = urls.length > 1 ? `${baseLabel} - Sheet ${i + 1}` : baseLabel;
-      const existing = byUrl.get(url);
-      if (existing) {
-        if (!existing.itemIds.includes(item.id)) existing.itemIds.push(item.id);
-        if (soldPerSheet) existing.soldCopies += item.quantity;
+      let source = byUrl.get(url);
+      if (source) {
+        if (!source.itemIds.includes(item.id)) source.itemIds.push(item.id);
+        if (soldPerSheet) source.soldCopies += item.quantity;
       } else {
-        byUrl.set(url, {
+        source = {
           url,
           label,
           itemIds: [item.id],
           // Original-version tracking only applies to single-sheet items;
           // a multi-sheet replacement can't be paired back to one URL.
           originalUrl: urls.length === 1 ? item.originalDesignFileUrl : null,
+          originals: [],
           copies: 1,
           soldCopies: soldPerSheet ? item.quantity : 0,
-        });
+        };
+        byUrl.set(url, source);
+      }
+      // The line's own file from before a replacement, listed once (under
+      // its first sheet) and never when the line is back on that file.
+      const original = item.originalDesignFileUrl;
+      if (i === 0 && original && !urls.includes(original)) {
+        const known = source.originals.find((o) => o.url === original);
+        if (!known) {
+          source.originals.push({ url: original, label: baseLabel, itemIds: [item.id] });
+        } else if (!known.itemIds.includes(item.id)) {
+          known.itemIds.push(item.id);
+        }
       }
     }
   }
