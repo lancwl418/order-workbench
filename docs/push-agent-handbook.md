@@ -171,7 +171,7 @@ const log = await client.listPlaceOrderLog(["#5965-xinfeiyang"]); // 建单成�
 - **IND4000 FP 没有**(12-07 下单验证 systemSku not exist)——#6059(Black L/XL)进缺货清单。
 - **#5948 反审中(FP:400)**:工厂打回,要老板处理。#5957 已发货、#5965 生产中(旧遗留已解决)。
 - **#6046 没有收货地址**(DG013×2,可能是自提单?)——没法下单,DG013 是否还在 FP 也验证不了(目录里已消失)。问老板。
-- **#6014、#6023（3件）、#6063（2件）**:商品在 Shopify 上没挂 `custom.print_image` 印花图 metafield(实时查过),等老板补图后直接重推即可。**12-08 起系统会自动重抓设计图**:推送 printed_apparel 时(以及推送弹窗打开时)服务端会实时从 Shopify 重抓 `custom.print_image` 并回填 order_items——`imageUrls` 传空或传的还是旧库值都会自动换成最新图,不需要手动回填 metafield;只有手动填了不同 URL 才会保留手填值。
+- **#6014、#6023（3件）、#6063（2件）已解决**:老板 12-08 补了 `custom.print_image`,当天全部 place_and_push 成功(`#6014/#6023/#6063-xinfeiyang`,18000 卫衣,fpPrintCode 5,宽 25cm,ERP 面单)。**12-08 起系统会自动重抓设计图**:推送 printed_apparel 时(以及推送弹窗打开时)服务端会实时从 Shopify 重抓 `custom.print_image` 并回填 order_items——`imageUrls` 传空或传的还是旧库值都会自动换成最新图,不需要手动回填 metafield;只有手动填了不同 URL 才会保留手填值。
 - **12-07 坯衣扫单**:已推 #6009/#6021/#6032/#6035/#6060。已下单但卡「物流匹配」的三单原因(DigiPrint 后台在线订单→物流匹配子分类可见,悬停红字看全文):**#6008** 计费重量 10.6kg 的区间无渠道价格(GOFO/USPS,要心飞扬维护渠道价);**#6030** DG302-Sport Grey-3-6M 未配置客户组 SKU 独立价格(要心飞扬配价);**#6043** 产品库存不足(18500-Royal-XL、DF009-Charcoal-2XL)。供应商处理完后 FP 重新匹配到 150,再 `pushPlacedSupplierPush` 推掉。
 - **地址没电话的单**(#6009/#6021/#6046/#6052 曾误报"没地址"):`buildSupplierConsignee` 电话为空会返回 null,看起来像整个地址缺失——实际地址齐全,手动组装 consignee 用占位号 1111111111 即可。
 - **JJS:A10-Red-onesize 不存在或未启用**,#6052-jjspromo 已下单未推送,等 JJS 补编码后重推(A10-Black 正常)。
