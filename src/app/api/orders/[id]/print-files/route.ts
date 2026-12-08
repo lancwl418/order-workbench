@@ -22,7 +22,9 @@ export type PrintFileWithSource = ResolvedPrintFile & {
  * GET /api/orders/:id/print-files
  *
  * Returns all downloadable print files for an order.
- * When a file has been replaced, lists both current and original versions.
+ * When a file has been replaced, lists the current file and every file it
+ * replaced: a gangsheet-app push points several lines at one sheet, and each
+ * line's own file stays listed.
  */
 export async function GET(
   _req: NextRequest,
@@ -70,11 +72,40 @@ export async function GET(
 
   const files: PrintFileWithSource[] = [];
 
+  // Two lines of the same product resolve to the same file name: number the
+  // later ones so every original can be told apart in the list.
+  const originalNames = new Map<string, number>();
+  const distinctName = (filename: string) => {
+    const seen = (originalNames.get(filename) ?? 0) + 1;
+    originalNames.set(filename, seen);
+    if (seen === 1) return filename;
+    const dot = filename.lastIndexOf(".");
+    return dot > 0
+      ? `${filename.slice(0, dot)} (${seen})${filename.slice(dot)}`
+      : `${filename} (${seen})`;
+  };
+
   for (const group of sources) {
     const sourceUrl = group.url;
-    const resolve = (url: string) =>
-      resolvePrintFileSource(url, { orderNum, label: group.label, copies: group.copies });
+    const resolve = (url: string, label = group.label) =>
+      resolvePrintFileSource(url, { orderNum, label, copies: group.copies });
     const wasReplaced = !!group.originalUrl && group.originalUrl !== sourceUrl;
+    // Every file this one replaced, each with the line(s) it was the file of.
+    const pushOriginals = async () => {
+      for (const original of group.originals) {
+        for (const f of await resolve(original.url, original.label)) {
+          files.push({
+            ...f,
+            filename: distinctName(f.filename),
+            sourceUrl: original.url,
+            orderItemIds: original.itemIds,
+            hasOriginal: false,
+            originalSourceUrl: null,
+            version: "original",
+          });
+        }
+      }
+    };
 
     if (wasReplaced && group.originalUrl) {
       // Resolve original first to get the real filename
@@ -97,17 +128,7 @@ export async function GET(
         });
       }
 
-      // Original files
-      for (const f of origFiles) {
-        files.push({
-          ...f,
-          sourceUrl: group.originalUrl,
-          orderItemIds: group.itemIds,
-          hasOriginal: false,
-          originalSourceUrl: null,
-          version: "original",
-        });
-      }
+      await pushOriginals();
     } else {
       // No replacement, just resolve current
       const currentFiles = await resolve(sourceUrl);
@@ -121,6 +142,10 @@ export async function GET(
           version: "current",
         });
       }
+      // A line other than the first was replaced, or the lines are on a
+      // multi-sheet set: nothing to pair the current file with, but the
+      // replaced files are still the order's history.
+      await pushOriginals();
     }
   }
 

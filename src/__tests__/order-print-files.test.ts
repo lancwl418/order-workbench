@@ -41,8 +41,8 @@ describe("groupPrintFileSources", () => {
       item({ id: "e", designFileUrl: null }),
     ]);
     expect(groups).toEqual([
-      { url: "https://drip/page", label: "Item", itemIds: ["a", "b"], originalUrl: null, copies: 1 },
-      { url: "https://x/ready.png", label: "Russell Sprinkle", itemIds: ["c", "d"], originalUrl: null, copies: 5 },
+      { url: "https://drip/page", label: "Item", itemIds: ["a", "b"], originalUrl: null, originals: [], copies: 1 },
+      { url: "https://x/ready.png", label: "Russell Sprinkle", itemIds: ["c", "d"], originalUrl: null, originals: [], copies: 5 },
     ]);
   });
 
@@ -96,6 +96,7 @@ describe("groupPrintFileSources", () => {
         label: '9" DTF Transfers - Sheet 1',
         itemIds: ["a"],
         originalUrl: null,
+        originals: [],
         copies: 2,
       },
       {
@@ -103,6 +104,7 @@ describe("groupPrintFileSources", () => {
         label: '9" DTF Transfers - Sheet 2',
         itemIds: ["a"],
         originalUrl: null,
+        originals: [],
         copies: 2,
       },
     ]);
@@ -118,6 +120,72 @@ describe("groupPrintFileSources", () => {
       }),
     ]);
     expect(groups.map((g) => g.url)).toEqual(["https://x/current.png"]);
+  });
+});
+
+describe("groupPrintFileSources — files a source replaced", () => {
+  const CUSTOMER_1 = "https://pub-x.r2.dev/gangsheets/customer-1.png";
+  const CUSTOMER_2 = "https://pub-x.r2.dev/gangsheets/customer-2.png";
+  const PUSHED = "https://pub-x.r2.dev/gangsheets/version-1.png";
+
+  it("keeps every line's own file when a push put two gangsheet lines on one sheet", () => {
+    // order #6061: two Transfer by Size gangsheets, a designer version pushed
+    const [group, ...rest] = groupPrintFileSources([
+      item({ id: "a", itemType: "gangsheet", variantTitle: "Gangsheet A", designFileUrl: PUSHED, originalDesignFileUrl: CUSTOMER_1 }),
+      item({ id: "b", itemType: "gangsheet", variantTitle: "Gangsheet B", designFileUrl: PUSHED, originalDesignFileUrl: CUSTOMER_2 }),
+    ]);
+    expect(rest).toEqual([]);
+    expect(group.itemIds).toEqual(["a", "b"]);
+    // the sheet prints once…
+    expect(group.copies).toBe(1);
+    // …and both replaced files are known, each with its line
+    expect(group.originalUrl).toBe(CUSTOMER_1);
+    expect(group.originals).toEqual([
+      { url: CUSTOMER_1, label: "Gangsheet A", itemIds: ["a"] },
+      { url: CUSTOMER_2, label: "Gangsheet B", itemIds: ["b"] },
+    ]);
+  });
+
+  it("lists a file once when several lines had the same one", () => {
+    const [group] = groupPrintFileSources([
+      item({ id: "a", designFileUrl: PUSHED, originalDesignFileUrl: CUSTOMER_1 }),
+      item({ id: "b", designFileUrl: PUSHED, originalDesignFileUrl: CUSTOMER_1 }),
+    ]);
+    expect(group.originals).toEqual([{ url: CUSTOMER_1, label: "Item", itemIds: ["a", "b"] }]);
+  });
+
+  it("knows a replaced file even when the first line of the group has none", () => {
+    const [group] = groupPrintFileSources([
+      item({ id: "a", designFileUrl: PUSHED }),
+      item({ id: "b", variantTitle: "B", designFileUrl: PUSHED, originalDesignFileUrl: CUSTOMER_2 }),
+    ]);
+    expect(group.originalUrl).toBeNull();
+    expect(group.originals).toEqual([{ url: CUSTOMER_2, label: "B", itemIds: ["b"] }]);
+  });
+
+  it("has none for a line that is back on its own file", () => {
+    const [group] = groupPrintFileSources([
+      item({ id: "a", designFileUrl: CUSTOMER_1, originalDesignFileUrl: CUSTOMER_1 }),
+    ]);
+    expect(group.originals).toEqual([]);
+  });
+
+  it("lists the replaced file once, under the first sheet, for a multi-sheet push", () => {
+    const groups = groupPrintFileSources([
+      item({
+        id: "a",
+        variantTitle: "A",
+        designFileUrl: "https://x/v2-sheet-1.png",
+        designFileUrls: ["https://x/v2-sheet-1.png", "https://x/v2-sheet-2.png"],
+        originalDesignFileUrl: CUSTOMER_1,
+      }),
+    ]);
+    expect(groups.map((g) => g.originals)).toEqual([
+      [{ url: CUSTOMER_1, label: "A", itemIds: ["a"] }],
+      [],
+    ]);
+    // pairing one current file with one original stays single-sheet only
+    expect(groups.map((g) => g.originalUrl)).toEqual([null, null]);
   });
 });
 
