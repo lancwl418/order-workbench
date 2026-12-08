@@ -1490,9 +1490,31 @@ function PrintFilesSection({
     }
   }
 
+  // Each line goes back to its own file: one replaced file can stand in for
+  // several lines' files (a gangsheet-app push), and sending them all to
+  // `originalSourceUrl` would leave the other lines' designs unprinted.
   async function handleRevert(file: PrintFileWithSource) {
     if (!file.originalSourceUrl) return;
-    await doReplace(file, file.originalSourceUrl);
+    setReplacing(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/revert-file`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceUrl: file.sourceUrl }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed");
+      }
+      toast.success("Reverted to the original file");
+      setEditingIdx(null);
+      setEditUrl("");
+      loadPrintFiles();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to revert file");
+    } finally {
+      setReplacing(false);
+    }
   }
 
   async function handleDeleteConfirmed() {
