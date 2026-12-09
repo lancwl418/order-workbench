@@ -181,6 +181,7 @@ const log = await client.listPlaceOrderLog(["#5965-xinfeiyang"]); // 建单成�
 - **12-09 状态巡查发现**:① **#6069-jjspromo 反审原因查明**(JJS 后台反审列,API reason 为空):GOFO 取面单失败,"The ZIP code entered is not within our delivery service area"——收件地址 Luzerne MI 48636 不在 GOFO 覆盖范围,**要 JJS 改走 USPS 重推**,商品本身没问题;② **#6079-xinfeiyang 工厂侧已关闭**(FP:800,子状态 1305),没推送没运单,关闭原因待查(12-08 时还在物流匹配中)。③ 新增线上接口 `GET /api/agent/factory-status`(agent token 即可查工厂实时状态,见 docs/agent-api.md §2.5)。
 - **地址没电话的单**(#6009/#6021/#6046/#6052 曾误报"没地址"):`buildSupplierConsignee` 电话为空会返回 null,看起来像整个地址缺失——实际地址齐全,手动组装 consignee 用占位号 1111111111 即可。
 - **JJS:A10-Red-onesize 不存在或未启用**,#6052-jjspromo 已下单未推送,等 JJS 补编码后重推(A10-Black 正常)。
+- **【规则】JJS 反审 + GOFO 邮编不覆盖 → 一律改走 USPS**(老板 12-09 定)。识别特征:`orderStatus=3` 且后台反审原因是 "GoFo…The ZIP code entered is not within our delivery service area"(API 的 reason 为空,要去 Riin 后台看,见 #6069 案例)。处理方式分两阶段:① **当前**:老板/JJS 客服在后台把该单渠道改成 USPS,然后**原单重推**(`pushOrder` 支持反审单,不会多出一单)——**不要关单新建**;② **待验证后**:riin 下单已支持 `riinDeliveryCourier: "USPS"`(2026-12-09 加,透传 placeOrder 的 deliveryCourier,文档普通单示例就填 USPS),但工厂是否按它发**尚未验证**——找 JJS 确认或小单实测通过后,规则升级为:遇到此类反审直接 closeOrder 关旧单 + 带 USPS 重下 `-1` 单,全程不进后台。验证结果出来记得更新本条。
 
 - **接手当天必查**：`#5965-xinfeiyang`（10 件）和 `#5957-xinfeiyang`（3 件）建单成功但卡在 FP「物流匹配中」，还没推送到工厂（`pushedAt` 为空）。到「待推送(150)」后用 `pushPlacedSupplierPush` 或后台「重新推送」按钮推掉；若长时间（>1小时）还在物流匹配，让老板去 FP 后台看物流渠道异常。
 - **#5946**：`ZS9001-Mustard-3XL×1、ZS9001-Black Camo-2XL×1` 等工厂加色（Mustard 最接近 FP 的 Earth Yellow，未获批准；Black Camo 迷彩 FP 完全没有）。
