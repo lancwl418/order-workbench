@@ -171,7 +171,7 @@ const log = await client.listPlaceOrderLog(["#5965-xinfeiyang"]); // 建单成�
 
 - **印花成衣（printed_apparel）已跑通首单**：`#5998-xinfeiyang` 2026-12-07 建单+推送成功（ERP 面单,FP 250 待确认,USPS Ground Advance）。可用参数:`fpPrintCode: "5"`（正面常规,数字码,查 `queryPrintPosition`）、`fpPrintWidth` 单位 cm、craftType 1、`fpLogisticsType: 0`。**systemSku 要用 FP 目录的颜色全名**（我们 `18000-11-Na-3XL-pod` → FP `18000-Navy-3XL`,中间数字是设计编号不是颜色,颜色从 variantTitle 解析）。查目录:`npx tsx scripts/_tmp-check-sku.ts <关键词>`。
 - **G5000 = DG015**(工厂 12-07 确认):我们 SKU 的 G5000 一律映射成 FP 的 `DG015-{颜色}-{码}`。`#5999-xinfeiyang`(DG015-Light Pink-L)、`#5997-xinfeiyang`(含 DG015-White-M、ZS1005-Royal-M)已据此推送成功,SkuMapping 已自动回写。
-- **IND4000 FP 没有**(12-07 下单验证 systemSku not exist)——#6059(Black L/XL)进缺货清单。
+- ~~IND4000 FP 没有~~ **已解决(12-09)**:FP 其实有 IND4000(已报价,Black XS-4XL+ 全码),但工厂录入的编码**带了个空格**:`IND4000 -Black-L`(IND4000 后面有空格,DigiPrint 后台商品详情可见)。按带空格的写法下单成功,`#6059-xinfeiyang` 已推送(FP:250),SkuMapping 已自动回写。**经验:报 "systemSku not exist" 但老板说工厂有的,先去 DigiPrint 后台"供应商→产品及报价"搜商品看详情,对一下编码里有没有空格/错别字**;另外后台产品总数(46)> `querySpuList` 返回数(38),API 目录不全是常态。
 - **#5948 反审中(FP:400)**:工厂打回,要老板处理。#5957 已发货、#5965 生产中(旧遗留已解决)。
 - **#6046 没有收货地址**(DG013×2,可能是自提单?)——没法下单,DG013 是否还在 FP 也验证不了(目录里已消失)。问老板。
 - **#6014、#6023（3件）、#6063（2件）已解决**:老板 12-08 补了 `custom.print_image`,当天全部 place_and_push 成功(`#6014/#6023/#6063-xinfeiyang`,18000 卫衣,fpPrintCode 5,宽 25cm,ERP 面单)。**12-08 起系统会自动重抓设计图**:推送 printed_apparel 时(以及推送弹窗打开时)服务端会实时从 Shopify 重抓 `custom.print_image` 并回填 order_items——`imageUrls` 传空或传的还是旧库值都会自动换成最新图,不需要手动回填 metafield;只有手动填了不同 URL 才会保留手填值。
