@@ -106,8 +106,8 @@ linmiao 和 riin(JJSPROMO) 是**同一种 POD T 恤系统协议**：`secretKey` 
 **端点**（全部 POST，路径前缀 `/trade/api/interface/`）
 - 下单 `placeOrder` —— **注意：下单后订单仅处于"待推送"，须再调 `pushOrder` 才真正推到工厂**
 - **推送订单 `pushOrder`**（body `{platformOidList:[]}` ≤100，仅支持"待推送/反审回电商"状态；响应 `data:{total,failed,succeeded,errMessages:[{key:单号,value:原因}]}`，`data=null` 表示全部成功。失败原因示例："产品编码未设置适配工艺"）
-- 改单 `updateOrder`（仅待推送/反审回可改；支持加商品，不支持删商品）
-- 修改订单图片 `updatePrintImage`（body `{platformOid, goodsList:[{platformOid,platformOllId,imageList}]}`，仅待推送/反审回可改；**imageCode 相同会复用素材库旧图，改图必须换新 imageCode**）
+- 改单 `updateOrder`（仅待推送/反审回可改；订单层只能改收货信息/平台状态，商品层可改数量/规格/颜色/尺码/工艺，支持加商品，不支持删商品；**不传 goodsLabel 会把标签重置为空**）——已包进 `riin-client.ts`（2026-12-09）
+- 修改订单图片 `updatePrintImage`（body `{platformOid, goodsList:[{platformOid,platformOllId,imageList}]}`，仅待推送/反审回可改；**imageCode 相同会复用素材库旧图，改图必须换新 imageCode**）——已包进 `riin-client.ts`（2026-12-09）
 - 关闭订单 `closeOrder`（body `{platformOid}`）
 - 预发货 `preShipped`（body `{platformOid}`）
 - 查面单 `queryOrderDelivery`（body `{platformOidList:[]}` ≤100，返回 `trackingNumber/waybillDataPath/shippingTime`）

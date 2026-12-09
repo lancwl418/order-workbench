@@ -46,6 +46,32 @@ export interface RiinGoodsItem {
   imageList: RiinImage[];
 }
 
+/**
+ * updateOrder (doc §2) — only orders at 待推送/反审回电商. Order-level fields
+ * are limited to consignee info + platform status; goodsUpdateList may change
+ * quantity/spec/color/size/craft and ADD items (never remove). Omitting
+ * goodsLabel resets both label URLs to empty. platformOrderStatus may only
+ * move back to pending-push; once pushed to the factory the order is frozen.
+ */
+export interface RiinUpdateOrderParams {
+  sourcePlatformOid: string;
+  platformOrderStatus: "NOT_SHIPPED" | "SHIPPED" | "CANCEL";
+  platformOid: string;
+  consigneeName: string;
+  phone: string;
+  address: string;
+  addressOptional?: string;
+  receiverCountry: string;
+  receiverProvince: string;
+  receiverCity: string;
+  receiverDistrict?: string;
+  receiverTown?: string;
+  receiverId?: string;
+  postCode?: string;
+  platformRefundStatus?: string;
+  goodsUpdateList?: RiinGoodsItem[];
+}
+
 export interface RiinPlaceOrderParams {
   platformType: number;
   sourcePlatformOid: string;
@@ -181,6 +207,23 @@ export class RiinClient {
 
   closeOrder(platformOid: string): Promise<RiinResponse<unknown>> {
     return this.post("trade/api/interface/closeOrder", { platformOid });
+  }
+
+  /** Only valid at 待推送/反审回电商 — see RiinUpdateOrderParams caveats. */
+  updateOrder(params: RiinUpdateOrderParams): Promise<RiinResponse<unknown>> {
+    return this.post("trade/api/interface/updateOrder", params as unknown as Record<string, unknown>);
+  }
+
+  /**
+   * Replace an order's print/effect images (doc §14). Only valid at
+   * 待推送/反审回电商. A reused imageCode silently serves the OLD image from
+   * the asset library — changing an image REQUIRES a fresh imageCode.
+   */
+  updatePrintImage(params: {
+    platformOid: string;
+    goodsList: { platformOid: string; platformOllId: string; imageList: RiinImage[] }[];
+  }): Promise<RiinResponse<unknown>> {
+    return this.post("trade/api/interface/updatePrintImage", params);
   }
 
   queryStyle(pageIndex = 1, pageSize = 1000): Promise<RiinResponse<unknown>> {
