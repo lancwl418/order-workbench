@@ -42,8 +42,10 @@ import { FpClient } from "../src/lib/suppliers/fp-client";
 
 线上地址：`https://order-workbench.onrender.com`（部署在 Render）。
 只读接口支持 bearer token 鉴权：请求头 `Authorization: Bearer <AGENT_API_TOKEN>`（token 在 .env / Render 环境变量里，由老板提供，不在本文档）。
+**完整接口文档（参数、返回字段、状态码表）见 `docs/agent-api.md`。**
 
 - `GET /api/agent/overview` — **一次拿到全貌**：blanks + printed apparel 两个类目的白板统计（未推/已下单未推/部分/被拒）、全部待处理订单（含 items、SKU、vendor、push 记录、被拒原因 `lastError`——缺 SKU 信息就在这里）、未解决异常统计。巡查从这里开始。
+- `GET /api/agent/factory-status?orders=6069,6084` — **工厂实时状态**（服务器代持工厂密钥直连 FP/Riin，返回归一化状态 + 工厂原始完整字段，含运单/面单PDF/排产时间/逐商品状态）。不传参数 = 所有在途 push。不要高频轮询。
 - `GET /api/blanks-orders?type=other|printed_apparel&filter=unpushed|placed|partial|rejected` — 白板明细（分页，细节下钻用）
 - `GET /api/exceptions?status=OPEN` — 异常列表
 

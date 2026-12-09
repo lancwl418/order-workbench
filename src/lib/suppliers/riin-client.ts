@@ -175,7 +175,7 @@ export class RiinClient {
 
   queryOrderDelivery(
     platformOidList: string[]
-  ): Promise<RiinResponse<{ platformOid: string; trackingNumber?: string; waybillDataPath?: string; shippingTime?: string }[]>> {
+  ): Promise<RiinResponse<{ platformOid: string; trackingNumber?: string; waybillDataPath?: string; express?: string; shippingTime?: string }[]>> {
     return this.post("trade/api/interface/queryOrderDelivery", { platformOidList });
   }
 
