@@ -56,6 +56,9 @@ export interface SupplierOrderInput {
    * the enum skips them — the console has a "self pickup" mode the docs
    * don't expose, so they are offered in the UI for probing. */
   fpLogisticsType?: FpLogisticsType;
+  /** Riin groups only: requested carrier (placeOrder deliveryCourier, e.g.
+   * "USPS") — for destinations a factory default like GOFO can't reach. */
+  riinDeliveryCourier?: string;
 }
 
 // ─── Results ────────────────────────────────────────────────────

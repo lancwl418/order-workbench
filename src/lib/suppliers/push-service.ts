@@ -263,6 +263,9 @@ export async function pushBlanksForOrder(opts: {
   consignee?: SupplierConsignee;
   /** FP ERP groups only; see FpLogisticsType. Default 1 (own label, delayed). */
   fpLogisticsType?: FpLogisticsType;
+  /** Riin groups only: requested carrier (e.g. "USPS") sent as placeOrder
+   * deliveryCourier. Omit to let the factory pick its default channel. */
+  riinDeliveryCourier?: string;
   /** Which item category this push covers: blanks ("other", default) or
    * printed apparel. Items of any other type are rejected. */
   itemType?: "other" | "printed_apparel";
@@ -479,6 +482,7 @@ export async function pushBlanksForOrder(opts: {
       sellerRemark,
       items: itemInputs.map((x) => x.input),
       fpLogisticsType: opts.fpLogisticsType ?? 1,
+      riinDeliveryCourier: opts.riinDeliveryCourier,
     };
 
     try {

@@ -107,6 +107,13 @@ describe("buildRiinPlaceOrderParams", () => {
     expect(params.orderTime).toBe("2026-08-08 09:05:03");
   });
 
+  it("passes riinDeliveryCourier through as deliveryCourier, omitted by default", () => {
+    expect(buildRiinPlaceOrderParams(makeInput(), 15).deliveryCourier).toBeUndefined();
+    const input = makeInput();
+    input.riinDeliveryCourier = "USPS";
+    expect(buildRiinPlaceOrderParams(input, 15).deliveryCourier).toBe("USPS");
+  });
+
   it("numbers sub-order ids sequentially per item", () => {
     const input = makeInput();
     input.items = [input.items[0], { ...input.items[0], orderItemId: "item2" }];

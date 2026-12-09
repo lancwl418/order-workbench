@@ -87,6 +87,10 @@ export interface RiinPlaceOrderParams {
   receiverCity: string;
   receiverDistrict?: string;
   receiverTown?: string;
+  /** Requested carrier, e.g. "USPS" (doc example uses it on a normal order).
+   * Mandatory only in self-waybill mode; whether the factory honors it on
+   * normal orders is unconfirmed — verify on first use. */
+  deliveryCourier?: string;
   postCode?: string;
   orderTime: string; // yyyy-MM-dd HH:mm:ss
   orderPayTime?: string;

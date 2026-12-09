@@ -87,6 +87,7 @@ export function buildRiinPlaceOrderParams(
     receiverCity: input.consignee.city,
     receiverDistrict: input.consignee.district,
     receiverTown: input.consignee.town,
+    deliveryCourier: input.riinDeliveryCourier,
     postCode: input.consignee.postCode,
     orderTime: formatOrderTime(input.orderTime),
     sellerRemark: input.sellerRemark,
