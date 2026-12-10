@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import type { OrderWithRelations, OrderException, CsCommentWithUser } from "@/types";
 import type { ResolvedPrintFile } from "@/lib/drip/resolve-gang-sheet";
 import { MentionInput } from "@/components/cs/mention-input";
+import { DesignerTickets } from "@/components/cs/designer-tickets";
 import { OmsPushDialog } from "@/components/orders/oms-push-dialog";
 import { PushBlanksDialog } from "@/components/blanks/push-blanks-dialog";
 import { SupplierPushStatusBadge } from "@/components/blanks/supplier-push-status-badge";
@@ -755,6 +756,9 @@ export default function OrderDetailPage() {
 
             {/* CS Comments */}
             <CsCommentsSection orderId={order.id} />
+
+            {/* Designer tickets from the gangsheet app */}
+            <DesignerTickets orderId={order.id} />
           </CardContent>
         </Card>
 

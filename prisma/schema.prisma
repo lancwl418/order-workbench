@@ -96,10 +96,11 @@ model User {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  orderLogs     OrderLog[]
-  printLogs     PrintLog[]
-  csComments    CsComment[]
-  notifications Notification[]
+  orderLogs       OrderLog[]
+  printLogs       PrintLog[]
+  csComments      CsComment[]
+  csTicketReplies CsTicketReply[]
+  notifications   Notification[]
 
   @@map("users")
 }
@@ -207,6 +208,7 @@ model Order {
   exceptions      OrderException[]
   printGroupItems PrintGroupItem[]
   csComments      CsComment[]
+  csTickets       CsTicket[]
   supplierPushes  SupplierPush[]
 
   @@index([internalStatus])
@@ -496,6 +498,47 @@ model CsComment {
 
   @@index([orderId])
   @@map("cs_comments")
+}
+
+// A message from the gangsheet app's designers to customer service, optionally
+// tied to one design in the order. CS answers with replies; the thread is read
+// back by the gangsheet app so the designer sees the answer in place.
+model CsTicket {
+  id             String    @id @default(cuid())
+  orderId        String    @map("order_id")
+  source         String    @default("designer") // who sent it ("designer")
+  message        String    @db.Text
+  designId       String?   @map("design_id")
+  designLabel    String?   @map("design_label")
+  designImageUrl String?   @map("design_image_url") // thumbnail CS can see directly
+  designLink     String?   @map("design_link") // deep link into the gangsheet app's editor
+  status         String    @default("OPEN") // "OPEN" | "RESOLVED"
+  createdBy      String?   @map("created_by") // designer (Shopify staff id/name)
+  emailedAt      DateTime? @map("emailed_at") // when the support-inbox email went out
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  replies CsTicketReply[]
+
+  @@index([orderId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("cs_tickets")
+}
+
+model CsTicketReply {
+  id        String   @id @default(cuid())
+  ticketId  String   @map("ticket_id")
+  userId    String?  @map("user_id")
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket CsTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("cs_ticket_replies")
 }
 
 model PackagePreset {

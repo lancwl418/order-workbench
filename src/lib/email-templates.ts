@@ -119,3 +119,70 @@ export function appendResponseButtons(htmlBody: string, responseUrl: string): st
     `${buttonsHtml}\n$1`
   );
 }
+
+type DesignerTicketEmailParams = {
+  orderNumber: string;
+  message: string;
+  createdBy: string | null;
+  designLabel: string | null;
+  designImageUrl: string | null;
+  designLink: string | null;
+  workbenchOrderUrl: string;
+};
+
+const escapeHtml = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+/** Email to the support inbox when a designer opens a ticket from the gangsheet app. */
+export function generateDesignerTicketEmail(params: DesignerTicketEmailParams): {
+  subject: string;
+  body: string;
+} {
+  const subject = `[Designer ticket] Order #${params.orderNumber}${
+    params.designLabel ? ` — ${params.designLabel}` : ""
+  }`;
+
+  const designSection = params.designImageUrl
+    ? `<div style="margin:0 0 16px;">
+         <p style="margin:0 0 8px;color:#555;"><strong>Design:</strong> ${escapeHtml(
+           params.designLabel || "see image"
+         )}</p>
+         <img src="${params.designImageUrl}" alt="Design"
+              style="max-width:240px;max-height:240px;border:1px solid #e5e7eb;border-radius:4px;" />
+       </div>`
+    : params.designLabel
+      ? `<p style="margin:0 0 16px;color:#555;"><strong>Design:</strong> ${escapeHtml(params.designLabel)}</p>`
+      : "";
+
+  const links = [
+    `<a href="${params.workbenchOrderUrl}" style="color:#2563eb;text-decoration:none;">Open in workbench</a>`,
+    ...(params.designLink
+      ? [`<a href="${params.designLink}" style="color:#2563eb;text-decoration:none;">Open design in editor</a>`]
+      : []),
+  ].join(" &nbsp;·&nbsp; ");
+
+  const body = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#333;">
+  <div style="max-width:560px;margin:0 auto;padding:32px 24px;">
+    <p style="margin:0 0 16px;">A designer left a message for customer service on order <strong>#${params.orderNumber}</strong>${
+      params.createdBy ? ` (from ${escapeHtml(params.createdBy)})` : ""
+    }.</p>
+    <div style="margin:0 0 16px;padding:12px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;white-space:pre-wrap;">${escapeHtml(
+      params.message
+    )}</div>
+    ${designSection}
+    <p style="margin:0 0 16px;">${links}</p>
+    <p style="margin:0;color:#888;font-size:12px;">Sent automatically by the order workbench.</p>
+  </div>
+</body>
+</html>`.trim();
+
+  return { subject, body };
+}

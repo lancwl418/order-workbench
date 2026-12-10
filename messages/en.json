@@ -621,6 +621,33 @@
       "created": "CS issue created",
       "issueCount": "{count} issues",
       "all": "All"
+    },
+    "tabs": {
+      "flagged": "Flagged orders",
+      "designerTickets": "Designer tickets"
+    },
+    "designerTickets": {
+      "filter": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "all": "All"
+      },
+      "empty": "No designer tickets",
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "fromDesigner": "From designer {name}",
+      "fromApp": "From the gangsheet app",
+      "markResolved": "Resolve",
+      "reopen": "Reopen",
+      "openDesign": "Open design in editor",
+      "csTeam": "Customer service",
+      "reply": "Reply",
+      "replyPlaceholder": "Reply to the designer...",
+      "replySent": "Reply sent",
+      "replyFailed": "Failed to send reply",
+      "statusFailed": "Failed to update status"
     }
   },
   "blanks": {

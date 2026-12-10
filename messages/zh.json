@@ -621,6 +621,33 @@
       "created": "客服问题已创建",
       "issueCount": "{count} 个问题",
       "all": "全部"
+    },
+    "tabs": {
+      "flagged": "标记订单",
+      "designerTickets": "设计师工单"
+    },
+    "designerTickets": {
+      "filter": {
+        "open": "待处理",
+        "resolved": "已解决",
+        "all": "全部"
+      },
+      "empty": "暂无设计师工单",
+      "status": {
+        "open": "待处理",
+        "resolved": "已解决"
+      },
+      "fromDesigner": "来自设计师 {name}",
+      "fromApp": "来自设计应用",
+      "markResolved": "标记已解决",
+      "reopen": "重新打开",
+      "openDesign": "在编辑器中打开设计",
+      "csTeam": "客服",
+      "reply": "回复",
+      "replyPlaceholder": "回复设计师...",
+      "replySent": "回复已发送",
+      "replyFailed": "回复发送失败",
+      "statusFailed": "状态更新失败"
     }
   },
   "blanks": {

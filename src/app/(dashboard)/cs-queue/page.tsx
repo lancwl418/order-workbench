@@ -41,6 +41,8 @@ import {
 } from "lucide-react";
 import { MentionInput } from "@/components/cs/mention-input";
 import { PrioritySelector } from "@/components/cs/priority-stars";
+import { DesignerTickets } from "@/components/cs/designer-tickets";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -266,6 +268,12 @@ export default function CSQueuePage() {
     [isMobile]
   );
 
+  const { data: openTickets } = useSWR<{ length: number }[]>(
+    "/api/cs-tickets?status=OPEN",
+    fetcher
+  );
+  const openTicketCount = Array.isArray(openTickets) ? openTickets.length : 0;
+
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
@@ -284,14 +292,34 @@ export default function CSQueuePage() {
         </Button>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={orders}
-        pagination={pagination}
-        onPageChange={setPage}
-        isLoading={isLoading}
-        columnVisibility={columnVisibility}
-      />
+      <Tabs defaultValue="flagged">
+        <TabsList className="mb-4">
+          <TabsTrigger value="flagged">{tCS("tabs.flagged")}</TabsTrigger>
+          <TabsTrigger value="tickets">
+            {tCS("tabs.designerTickets")}
+            {openTicketCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
+                {openTicketCount}
+              </span>
+            )}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="flagged">
+          <DataTable
+            columns={columns}
+            data={orders}
+            pagination={pagination}
+            onPageChange={setPage}
+            isLoading={isLoading}
+            columnVisibility={columnVisibility}
+          />
+        </TabsContent>
+
+        <TabsContent value="tickets">
+          <DesignerTickets />
+        </TabsContent>
+      </Tabs>
 
       {/* CS Comment Sheet */}
       <Sheet
