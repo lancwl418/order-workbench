@@ -11,6 +11,7 @@ import {
   syncFulfillmentGroupsFromShopify,
   foIdForLineItems,
 } from "@/lib/orders/sync-groups";
+import { autoSplitOnArrival } from "@/lib/orders/blanks-split";
 import { upsertShipmentFromShopifyFulfillment } from "@/lib/shipments/from-shopify-fulfillment";
 
 /**
@@ -115,6 +116,10 @@ async function handleOrderCreate(
   // Natively split order (multiple shipping profiles): persist per-group
   // fulfillment order ids and delivery methods (Standard/Express per group).
   await syncFulfillmentGroupsFromShopify(upsertedOrder.id, shopifyOrder);
+
+  // Items that ship from different places get their own fulfillment groups
+  // right away; anything in doubt stays whole for the Split dialog.
+  await autoSplitOnArrival(upsertedOrder.id);
 
   for (const f of fulfillments) {
     // Attach the fulfillment to its split group (null = whole order) so the

@@ -133,3 +133,46 @@ export async function ensureBlanksSplit(
   await syncGroupMethodsFromShopify(orderId, order.shopifyOrderId);
   return { split: true, foIdByItemId };
 }
+
+/**
+ * Auto-split a newly arrived order whose items ship from different places,
+ * so nobody has to open the Split Fulfillment dialog for the ordinary case:
+ * factory categories (blanks, printed apparel) each in their own group,
+ * in-house items (transfers, free samples) together in theirs — the same
+ * partition `ensureBlanksSplit` keeps at push time.
+ *
+ * Runs once, on orders/create. Anything in doubt is left exactly as it is
+ * for a person and the dialog: pickup orders, orders already fulfilled or
+ * cancelled, items without Shopify line item ids, and whatever Shopify
+ * refuses to split (that refusal is on the order's log). Never throws —
+ * a failed split must not fail the webhook that delivers the order.
+ */
+export async function autoSplitOnArrival(orderId: string): Promise<void> {
+  try {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { isPickup: true, internalStatus: true, shopifyFulfillStatus: true },
+    });
+    if (
+      !order ||
+      order.isPickup ||
+      order.shopifyFulfillStatus === "fulfilled" ||
+      order.internalStatus === "CANCELLED"
+    ) {
+      return;
+    }
+    const result = await ensureBlanksSplit(orderId);
+    if (result.split) {
+      console.log(`[AutoSplit] order ${orderId}: split on arrival`);
+    } else if (result.error && result.error !== "Order has no blank items") {
+      // Left for the Split Fulfillment dialog; Shopify refusals are already
+      // on the order's log (fulfillment_split_failed).
+      console.warn(`[AutoSplit] order ${orderId}: left for manual split — ${result.error}`);
+    }
+  } catch (e) {
+    console.error(
+      `[AutoSplit] order ${orderId}:`,
+      e instanceof Error ? e.message : e
+    );
+  }
+}
