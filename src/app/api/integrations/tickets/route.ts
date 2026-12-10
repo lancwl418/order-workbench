@@ -12,7 +12,8 @@ import { z } from "zod";
  * POST — a designer leaves a message for customer service, optionally about
  * one design in the order. Creates a CsTicket, flags the order for CS (same
  * as a comment would), and emails the support inbox with the message, the
- * design thumbnail and a link into the gangsheet app's editor.
+ * design thumbnail and the design image's own link (it works without a
+ * Shopify login, unlike a link into the gangsheet app's editor).
  *
  * GET ?shopifyOrderId=… — the gangsheet app reads the order's tickets with
  * CS replies, so designers see answers without leaving the app.
@@ -31,6 +32,7 @@ const createTicketSchema = z.object({
       designId: z.string().min(1),
       label: z.string().nullish(),
       imageUrl: z.string().url().nullish(),
+      /** Accepted from older app releases, no longer used anywhere. */
       editorUrl: z.string().url().nullish(),
     })
     .nullish(),
@@ -91,7 +93,6 @@ export async function POST(req: NextRequest) {
         designId: design?.designId ?? null,
         designLabel: design?.label ?? null,
         designImageUrl: design?.imageUrl ?? null,
-        designLink: design?.editorUrl ?? null,
         createdBy: createdBy ?? null,
       },
     }),
@@ -135,7 +136,6 @@ export async function POST(req: NextRequest) {
     createdBy: createdBy ?? null,
     designLabel: design?.label ?? null,
     designImageUrl: design?.imageUrl ?? null,
-    designLink: design?.editorUrl ?? null,
     workbenchOrderUrl: `${appUrl}/orders/${order.id}`,
   });
   const emailed = await sendCustomerEmail(supportInbox, subject, body);

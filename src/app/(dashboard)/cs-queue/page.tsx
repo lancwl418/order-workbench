@@ -196,6 +196,9 @@ export default function CSQueuePage() {
         cell: ({ row }) => {
           const order = row.original;
           const note = order.csNote;
+          // An order flagged by a designer ticket has no CS note of its own:
+          // show the designer's message right here in the list.
+          const ticket = order.csTickets?.[0];
           return (
             <button
               onClick={() => setSheetOrder(order)}
@@ -204,6 +207,15 @@ export default function CSQueuePage() {
               <MessageSquare className="h-3.5 w-3.5 shrink-0" />
               {note ? (
                 <span className="max-w-[200px] truncate">{note}</span>
+              ) : ticket ? (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-900">
+                    {tCS("designerTickets.badge")}
+                  </span>
+                  <span className="max-w-[200px] truncate">
+                    {ticket.message}
+                  </span>
+                </span>
               ) : (
                 <span className="text-xs">{tCS("addNote")}</span>
               )}
@@ -526,8 +538,9 @@ function CommentSheet({
         </div>
       </div>
 
-      {/* Comments list */}
+      {/* Comments list, with the order's designer tickets (if any) on top */}
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3">
+        <DesignerTickets orderId={orderId} />
         {!comments ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

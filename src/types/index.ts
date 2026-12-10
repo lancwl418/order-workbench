@@ -46,6 +46,14 @@ export type OrderListItem = Order & {
   _count: {
     shipments: number;
   };
+  /** Latest designer ticket; only sent for the CS-queue view. */
+  csTickets?: {
+    id: string;
+    message: string;
+    status: string;
+    createdBy: string | null;
+    createdAt: string;
+  }[];
 };
 
 export type PaginatedResponse<T> = {

@@ -36,7 +36,6 @@ type Ticket = {
   designId: string | null;
   designLabel: string | null;
   designImageUrl: string | null;
-  designLink: string | null;
   status: "OPEN" | "RESOLVED";
   createdBy: string | null;
   createdAt: string;
@@ -67,8 +66,9 @@ export function DesignerTickets({ orderId }: { orderId?: string }) {
     fetcher
   );
 
-  // On an order page, stay quiet when the order has no tickets at all.
-  if (orderId && !isLoading && Array.isArray(tickets) && tickets.length === 0) {
+  // Embedded for one order (order page, CS-queue note sheet): stay quiet
+  // while loading and when the order has no tickets at all.
+  if (orderId && (isLoading || !Array.isArray(tickets) || tickets.length === 0)) {
     return null;
   }
 
@@ -210,7 +210,7 @@ function TicketCard({
       <div className="flex gap-3">
         {ticket.designImageUrl && (
           <a
-            href={ticket.designLink || ticket.designImageUrl}
+            href={ticket.designImageUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0"
@@ -227,15 +227,15 @@ function TicketCard({
         <p className="text-sm whitespace-pre-wrap flex-1">{ticket.message}</p>
       </div>
 
-      {ticket.designLink && (
+      {ticket.designImageUrl && (
         <a
-          href={ticket.designLink}
+          href={ticket.designImageUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
         >
           <ExternalLink className="h-3 w-3" />
-          {t("openDesign")}
+          {t("openImage")}
         </a>
       )}
 

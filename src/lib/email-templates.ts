@@ -126,7 +126,6 @@ type DesignerTicketEmailParams = {
   createdBy: string | null;
   designLabel: string | null;
   designImageUrl: string | null;
-  designLink: string | null;
   workbenchOrderUrl: string;
 };
 
@@ -160,8 +159,10 @@ export function generateDesignerTicketEmail(params: DesignerTicketEmailParams): 
 
   const links = [
     `<a href="${params.workbenchOrderUrl}" style="color:#2563eb;text-decoration:none;">Open in workbench</a>`,
-    ...(params.designLink
-      ? [`<a href="${params.designLink}" style="color:#2563eb;text-decoration:none;">Open design in editor</a>`]
+    // The image's own link works for everyone — a gangsheet-app editor link
+    // would ask for a Shopify staff login.
+    ...(params.designImageUrl
+      ? [`<a href="${params.designImageUrl}" style="color:#2563eb;text-decoration:none;">Open design image</a>`]
       : []),
   ].join(" &nbsp;·&nbsp; ");
 

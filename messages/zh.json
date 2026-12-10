@@ -641,13 +641,14 @@
       "fromApp": "来自设计应用",
       "markResolved": "标记已解决",
       "reopen": "重新打开",
-      "openDesign": "在编辑器中打开设计",
       "csTeam": "客服",
       "reply": "回复",
       "replyPlaceholder": "回复设计师...",
       "replySent": "回复已发送",
       "replyFailed": "回复发送失败",
-      "statusFailed": "状态更新失败"
+      "statusFailed": "状态更新失败",
+      "openImage": "查看设计图片",
+      "badge": "设计师"
     }
   },
   "blanks": {

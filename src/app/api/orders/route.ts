@@ -59,6 +59,23 @@ export async function GET(req: NextRequest) {
           select: { id: true, shopifyOrderNumber: true },
         },
         _count: { select: { shipments: true } },
+        // The CS queue's notes column shows the latest designer ticket when
+        // the order has no CS note of its own.
+        ...(params.view === "cs-queue"
+          ? {
+              csTickets: {
+                orderBy: { createdAt: "desc" as const },
+                take: 1,
+                select: {
+                  id: true,
+                  message: true,
+                  status: true,
+                  createdBy: true,
+                  createdAt: true,
+                },
+              },
+            }
+          : {}),
       },
     }),
     prisma.order.count({ where }),
