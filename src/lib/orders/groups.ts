@@ -13,6 +13,16 @@ export function isTransferItemType(itemType: string): boolean {
   );
 }
 
+/**
+ * A print file that is still the customer's own raw upload (Upload Your
+ * Gang Sheet): it sits on Shopify's upload CDN, not in our prints bucket.
+ * Such an order needs a person to check the file before it is printed; the
+ * marker disappears once a checked file is uploaded in its place.
+ */
+export function isCustomerUploadFile(url: string | null): boolean {
+  return !!url && url.includes("cdn.shopify.com") && url.includes("/uploads/");
+}
+
 /** Human label for an item type within a split fulfillment group. */
 export function groupLabelFromType(itemType: string): string {
   if (itemType === "free_sample") return "Free Sample";

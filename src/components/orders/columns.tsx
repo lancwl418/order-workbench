@@ -17,7 +17,11 @@ import {
   PRINT_STATUS_COLORS,
 } from "@/lib/constants";
 import type { OrderListItem } from "@/types";
-import { getFulfillmentGroups, isTransferItemType } from "@/lib/orders/groups";
+import {
+  getFulfillmentGroups,
+  isCustomerUploadFile,
+  isTransferItemType,
+} from "@/lib/orders/groups";
 import {
   isExpressMethod,
   getGroupMethods,
@@ -213,6 +217,12 @@ export function createColumns(opts: {
         // Ready Print sheets are transfers too (same group / split rules);
         // the extra badge only tells the operator a pre-made sheet is inside.
         const hasReadyPrint = items.some((item) => item.itemType === "ready_print");
+        // Upload Your Gang Sheet whose print file is still the customer's
+        // raw upload — someone must check it before printing.
+        const hasCustomerUpload = items.some(
+          (item) =>
+            item.itemType === "gangsheet" && isCustomerUploadFile(item.designFileUrl)
+        );
         const hasBlanks = items.some((item) => item.itemType === "other");
         const hasPrintedApparel = items.some((item) => item.itemType === "printed_apparel");
         const hasFreeSample = items.some((item) => item.itemType === "free_sample");
@@ -234,6 +244,21 @@ export function createColumns(opts: {
               <span className="inline-flex items-center rounded px-1 py-0 text-[10px] font-medium bg-cyan-100 text-cyan-700">
                 Ready Print
               </span>
+            )}
+            {hasCustomerUpload && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span className="inline-flex items-center rounded px-1 py-0 text-[10px] font-semibold bg-amber-100 text-amber-800 ring-1 ring-amber-400">
+                      Customer Upload
+                    </span>
+                  }
+                />
+                <TooltipContent>
+                  Customer-uploaded gang sheet — check the file before printing
+                  (replace it with a checked print file to clear this marker)
+                </TooltipContent>
+              </Tooltip>
             )}
             {hasBlanks &&
               (opts.onBlanksPush ? (

@@ -198,6 +198,16 @@ export function transformShopifyOrder(shopifyOrder: ShopifyOrder): {
         soldPerSheet = true;
         designFileUrl = lineItem.properties
           ?.find((p) => p.name === "_Print Ready File")?.value || null;
+        // Upload Your Gang Sheet: the storefront's upload widget stores the
+        // customer's file under the field's own label ("Upload Your Gang
+        // Sheet"), never under _Print Ready File — take the first URL-valued
+        // property. It is the customer's raw upload, so the orders list marks
+        // such a file for checking (isCustomerUploadFile) until someone
+        // replaces it with a checked print file.
+        if (!designFileUrl && productId === UPLOAD_GANGSHEET_PRODUCT_ID) {
+          designFileUrl = lineItem.properties
+            ?.find((p) => /^https?:\/\//i.test(p.value || ""))?.value || null;
+        }
       }
 
       // In-house gangsheet app (Transfer By Size V2): the finished sheet PNGs
