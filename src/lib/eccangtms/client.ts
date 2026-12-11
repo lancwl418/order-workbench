@@ -61,6 +61,13 @@ export async function calculateShipping(
     "/open-api/order/calculate",
     params as Record<string, unknown>
   );
+  // EccangTMS reports upstream failures as success=true/code=1 with a null
+  // result, so a success flag alone doesn't mean we got estimates back.
+  if (!Array.isArray(data.result)) {
+    throw new Error(
+      `EccangTMS returned no estimates: ${data.message || "empty result"}`
+    );
+  }
   return data.result;
 }
 
