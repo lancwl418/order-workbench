@@ -60,15 +60,26 @@ export interface PrintFileSource {
 /**
  * Group order items by designFileUrl (every route that lists print files
  * did this by hand — keep one copy of the rule). Ready to Print and
- * sold-per-sheet gangsheet lines (Build a Gangsheet / Upload Gangsheet,
- * flagged at ingest) add their quantity as copies of the shared image —
- * only for direct image URLs, since a page URL resolves to its own file
- * list and can't be duplicated by filename. Every other line's file
- * already contains its full print run (Transfer by Size, manual reprints
- * like order #5756), so quantity must NOT multiply it.
+ * sold-per-sheet gangsheet lines (Build a Gangsheet / Upload Gangsheet /
+ * the in-house gangsheet app, flagged at ingest) add their quantity as
+ * copies of the shared image — only for direct image URLs, since a page
+ * URL resolves to its own file list and can't be duplicated by filename.
+ * Every other line's file already contains its full print run (Transfer
+ * by Size, manual reprints like order #5756), so quantity must NOT
+ * multiply it.
+ *
+ * Exception: when SEVERAL DISTINCT gangsheet lines share one URL, that
+ * file is an app merge that already lays out every line's designs and
+ * quantities (e.g. #6161: six lines → one 328in sheet) — it prints once.
+ * Summing line quantities there would print the whole order per line.
+ * Ready to Print lines sharing a URL are the opposite case (the same
+ * stock sheet re-ordered), so their quantities still add up.
  */
 export function groupPrintFileSources(items: PrintFileItem[]): PrintFileSource[] {
-  const byUrl = new Map<string, PrintFileSource & { soldCopies: number }>();
+  const byUrl = new Map<
+    string,
+    PrintFileSource & { soldCopies: number; hasReadyPrint: boolean }
+  >();
   for (const item of items) {
     // Printed apparel is printed BY the factory — its design file is a push
     // input, not one of our print files.
@@ -85,6 +96,7 @@ export function groupPrintFileSources(items: PrintFileItem[]): PrintFileSource[]
       if (source) {
         if (!source.itemIds.includes(item.id)) source.itemIds.push(item.id);
         if (soldPerSheet) source.soldCopies += item.quantity;
+        if (item.itemType === "ready_print") source.hasReadyPrint = true;
       } else {
         source = {
           url,
@@ -96,6 +108,7 @@ export function groupPrintFileSources(items: PrintFileItem[]): PrintFileSource[]
           originals: [],
           copies: 1,
           soldCopies: soldPerSheet ? item.quantity : 0,
+          hasReadyPrint: item.itemType === "ready_print",
         };
         byUrl.set(url, source);
       }
@@ -112,9 +125,10 @@ export function groupPrintFileSources(items: PrintFileItem[]): PrintFileSource[]
       }
     }
   }
-  return [...byUrl.values()].map(({ soldCopies, ...src }) => ({
+  return [...byUrl.values()].map(({ soldCopies, hasReadyPrint, ...src }) => ({
     ...src,
-    copies: Math.max(1, soldCopies),
+    copies:
+      !hasReadyPrint && src.itemIds.length > 1 ? 1 : Math.max(1, soldCopies),
   }));
 }
 
