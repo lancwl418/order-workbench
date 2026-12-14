@@ -125,7 +125,36 @@ export function groupPrintFileSources(items: PrintFileItem[]): PrintFileSource[]
       }
     }
   }
-  return [...byUrl.values()].map(({ soldCopies, hasReadyPrint, ...src }) => ({
+  // A merged sheet lays out each line's designs ONCE — the merge happens on
+  // the platform, which never sees the Shopify line quantity (customers can
+  // raise it in the cart after checkout starts). Make up the difference from
+  // the line's own pre-merge sheet: (qty − 1) extra copies of its original
+  // file (#6150: a ×2 line inside a 4-line merge). Lines without a recorded
+  // original can't be made up automatically and keep printing short — the
+  // qty is still visible on the order for a manual catch.
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const extras: (typeof byUrl extends Map<string, infer V> ? V : never)[] = [];
+  for (const source of byUrl.values()) {
+    if (source.hasReadyPrint || source.itemIds.length <= 1) continue;
+    for (const id of source.itemIds) {
+      const item = itemById.get(id);
+      if (!item || item.quantity <= 1 || item.soldPerSheet !== true) continue;
+      const orig = item.originalDesignFileUrl;
+      if (!orig || orig === source.url || byUrl.has(orig) || !isDirectImageUrl(orig)) continue;
+      extras.push({
+        url: orig,
+        label: `${item.variantTitle || item.title} - extra copies`,
+        itemIds: [item.id],
+        originalUrl: null,
+        originals: [],
+        copies: 1,
+        soldCopies: item.quantity - 1,
+        hasReadyPrint: false,
+      });
+    }
+  }
+
+  return [...byUrl.values(), ...extras].map(({ soldCopies, hasReadyPrint, ...src }) => ({
     ...src,
     copies:
       !hasReadyPrint && src.itemIds.length > 1 ? 1 : Math.max(1, soldCopies),

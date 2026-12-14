@@ -46,4 +46,25 @@ describe("groupPrintFileSources copies", () => {
     const [src] = groupPrintFileSources([line({ soldPerSheet: false, quantity: 5 })]);
     expect(src.copies).toBe(1);
   });
+
+  it("a ×N line inside a merge adds N−1 copies of its own original (#6150)", () => {
+    const ORIG = "https://pub-a308da0dfd0342adba9e98a329ae7dd3.r2.dev/STAGE-X_sheet_1.png";
+    const sources = groupPrintFileSources([
+      line({ quantity: 1 }),
+      line({ quantity: 3, originalDesignFileUrl: ORIG, variantTitle: "22×9.5in · 1 design" }),
+      line({ quantity: 1 }),
+    ]);
+    expect(sources).toHaveLength(2);
+    expect(sources[0].url).toBe(APP_URL);
+    expect(sources[0].copies).toBe(1);
+    expect(sources[1].url).toBe(ORIG);
+    expect(sources[1].copies).toBe(2);
+    expect(sources[1].label).toContain("extra copies");
+  });
+
+  it("a merged ×N line with no recorded original stays at one copy", () => {
+    const sources = groupPrintFileSources([line({ quantity: 2 }), line({ quantity: 1 })]);
+    expect(sources).toHaveLength(1);
+    expect(sources[0].copies).toBe(1);
+  });
 });
