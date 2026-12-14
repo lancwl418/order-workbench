@@ -652,12 +652,14 @@ export async function syncPushTrackingToShopify(
   let groupFoId =
     pushItems.find((i) => i.shopifyFulfillmentOrderId)?.shopifyFulfillmentOrderId ?? null;
 
-  // Mixed order without a fulfillment group: the Shopify call would fulfill
-  // EVERYTHING (transfer included) under the blanks tracking. Auto-split
-  // first (blanks per supplier) so the tracking lands on its own group.
-  const hasNonBlanks = push.order.orderItems.some((i) => i.itemType !== "other");
+  // Items outside this push without a fulfillment group: the Shopify call
+  // would fulfill EVERYTHING (transfer, other suppliers' lines) under this
+  // push's tracking. Auto-split first (blanks per supplier) so the tracking
+  // lands on its own group. A push covering the whole order needs no group —
+  // this is the normal case for single-category orders like printed apparel.
+  const hasItemsOutsidePush = push.order.orderItems.some((i) => !push.itemIds.includes(i.id));
   let foId = shipment?.shopifyFulfillmentOrderId ?? groupFoId;
-  if (hasNonBlanks && !foId) {
+  if (hasItemsOutsidePush && !foId) {
     const splitResult = await ensureBlanksSplit(push.orderId, userId);
     if (splitResult.error) {
       return { synced: false, error: `Auto-split failed: ${splitResult.error}` };
