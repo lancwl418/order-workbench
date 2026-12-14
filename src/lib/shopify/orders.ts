@@ -213,13 +213,16 @@ export function transformShopifyOrder(shopifyOrder: ShopifyOrder): {
       // In-house gangsheet app (Transfer By Size V2): the finished sheet PNGs
       // are written straight onto the line item as `_Gangsheet PNG`, one
       // property per sheet. Matched by property (not product id) so new
-      // products using the app are picked up automatically.
+      // products using the app are picked up automatically. Each file is one
+      // built sheet, so the line is sold per sheet — quantity N = N copies
+      // (order #6180 shorted a ×2 line before this was flagged).
       if (itemType === "other") {
         const gangsheetPngs = (lineItem.properties ?? [])
           .filter((p) => p.name === "_Gangsheet PNG" && p.value)
           .map((p) => p.value);
         if (gangsheetPngs.length > 0) {
           itemType = "gangsheet";
+          soldPerSheet = true;
           designFileUrl = gangsheetPngs[0];
           if (gangsheetPngs.length > 1) designFileUrls = gangsheetPngs;
         }
