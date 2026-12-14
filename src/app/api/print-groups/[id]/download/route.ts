@@ -19,6 +19,7 @@ import {
   planContinuations,
   type Piece,
 } from "@/lib/combine-utils";
+import { parsePngDpi } from "@/lib/drip/png-dimensions";
 
 // Allow up to 5 minutes for large image processing
 export const maxDuration = 300;
@@ -45,6 +46,40 @@ function orderSeparatorSvg(
     <text x="20" y="${textY}" font-family="Arial, sans-serif" font-size="${fontSize}" font-weight="bold" fill="black">${text}</text>
   </svg>`;
   return Buffer.from(svg);
+}
+
+/**
+ * The combined canvas is 300 DPI, but the gangsheet renderer downscales
+ * long sheets' DPI to fit its memory budget (22in-wide sheets over ~128in
+ * arrive at 180–295 DPI, pHYs honestly set). Pixels composite 1:1, so such
+ * a piece would print under its physical size — resample it to 300 DPI
+ * first. Only trusts the declared DPI when the implied width is plausible
+ * for the 22in roll, so a garbage pHYs (e.g. a stock 72 DPI tag) on a
+ * customer upload can't blow the canvas up.
+ */
+async function normalizeToOutputDpi(
+  imgPath: string,
+  headerBytes: Buffer,
+  tmpDir: string,
+  index: number
+): Promise<void> {
+  const srcDpi = parsePngDpi(headerBytes);
+  if (!srcDpi || srcDpi === OUTPUT_DPI) return;
+
+  const meta = await sharp(imgPath, { limitInputPixels: false }).metadata();
+  if (!meta.width || meta.width / srcDpi > 23) return;
+
+  const targetWidth = Math.round((meta.width * OUTPUT_DPI) / srcDpi);
+  const scaledPath = path.join(tmpDir, `img-${index}-norm.png`);
+  await sharp(imgPath, { limitInputPixels: false })
+    .resize({ width: targetWidth })
+    .withMetadata({ density: OUTPUT_DPI })
+    .png({ compressionLevel: 1 })
+    .toFile(scaledPath);
+  await fs.rename(scaledPath, imgPath);
+  console.log(
+    `Normalized piece ${index}: ${srcDpi} DPI → ${OUTPUT_DPI} DPI (${meta.width}px → ${targetWidth}px wide)`
+  );
 }
 
 /** Delete source files for a list of pieces (best-effort). */
@@ -316,6 +351,7 @@ async function runCombineJob(
         }
         const buffer = Buffer.from(await res.arrayBuffer());
         await fs.writeFile(imgPath, buffer);
+        await normalizeToOutputDpi(imgPath, buffer, tmpDir, i);
         downloaded.set(item.fileUrl, imgPath);
       }
 
