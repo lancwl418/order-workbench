@@ -441,7 +441,10 @@
     "history": "History",
     "printHistory": "Print History",
     "printHistoryDescription": "View all past print groups",
-    "noHistory": "No print history yet."
+    "noHistory": "No print history yet.",
+    "verify": "Verify",
+    "verifyOk": "Verified — production file matches the orders",
+    "verifyFailed": "{count} problem(s) found — do not print yet"
   },
   "exceptions": {
     "title": "Shipping Exceptions",

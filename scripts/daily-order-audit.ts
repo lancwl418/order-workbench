@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
+import { verifyPrintGroup } from "../src/lib/print-groups/verify";
 import { groupPrintFileSources } from "../src/lib/drip/order-print-files";
 import { getPngDimensions } from "../src/lib/drip/png-dimensions";
 
@@ -141,31 +142,16 @@ async function main() {
     }
   }
 
-  // --- 开放 group 检查 ---
+  // --- 开放 group 检查 (与界面"核对"按钮共用 verifyPrintGroup) ---
   const groups = await prisma.printGroup.findMany({
     where: { status: { in: ["BUILDING", "READY"] } },
-    include: { items: { include: { order: { include: { orderItems: true } } }, orderBy: { position: "asc" } } },
+    select: { id: true, name: true },
   });
   console.log(`\n--- 开放 group 检查 (${groups.length} 个) ---`);
   for (const g of groups) {
-    const sumH = g.items.reduce((s, i) => s + i.heightInches, 0);
-    if (Math.abs(sumH - g.totalHeight) > 0.5)
-      err(`group '${g.name}': totalHeight ${g.totalHeight.toFixed(1)} ≠ 文件合计 ${sumH.toFixed(1)}`);
-    if (g.combinedFileUrl) {
-      const m = g.combinedFileUrl.match(/combined\/(\d+)-/);
-      const newest = Math.max(...g.items.map((i) => i.createdAt.getTime()));
-      if (m && parseInt(m[1]) < newest) err(`group '${g.name}': 合成文件过期 (之后又加过文件), 需重新合成`);
-    }
-    const orderMap = new Map<string, (typeof g.items)[number]["order"]>();
-    for (const gi of g.items) orderMap.set(gi.orderId, gi.order);
-    for (const o of orderMap.values()) {
-      const sources = groupPrintFileSources(toResolverItems(o.orderItems));
-      for (const s of sources) {
-        const inGroup = g.items.filter((x) => x.orderId !== undefined && x.fileUrl === s.url && x.order.id === o.id).length;
-        if (inGroup > 0 && inGroup !== s.copies)
-          err(`group '${g.name}' ${o.shopifyOrderNumber}: ${s.url.split("/").pop()?.slice(0, 30)} ${inGroup} 份, 应 ${s.copies} 份`);
-      }
-    }
+    const r = await verifyPrintGroup(g.id);
+    for (const s of r.issues) err(`group '${g.name}': ${s}`);
+    for (const s of r.warnings) warn(`group '${g.name}': ${s}`);
   }
 
   console.log(`\n===== 结果: ${ERRORS.length} 个错误, ${WARNINGS.length} 个警告 =====`);

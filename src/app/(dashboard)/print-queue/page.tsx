@@ -1021,6 +1021,13 @@ function PrintGroupCard({
 
   const [expanded, setExpanded] = useState(true);
   const [confirmPrintOpen, setConfirmPrintOpen] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<{
+    ok: boolean;
+    issues: string[];
+    warnings: string[];
+    summary: string;
+  } | null>(null);
 
   // In-memory phase detail for smoother progress while on page
   const [phaseDetail, setPhaseDetail] = useState<{
@@ -1145,6 +1152,22 @@ function PrintGroupCard({
     }
   }
 
+  async function handleVerify() {
+    setVerifying(true);
+    setVerifyResult(null);
+    try {
+      const res = await fetch(`/api/print-groups/${group.id}/verify`, { method: "POST" });
+      if (!res.ok) throw new Error("Verify failed");
+      const data = await res.json();
+      setVerifyResult(data);
+      if (data.ok && data.warnings.length === 0) toast.success(tPQ("verifyOk"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Verify failed");
+    } finally {
+      setVerifying(false);
+    }
+  }
+
   async function handleRecombine() {
     try {
       // Clear cached URL first
@@ -1248,6 +1271,20 @@ function PrintGroupCard({
                     <Button
                       size="sm"
                       variant="outline"
+                      onClick={handleVerify}
+                      disabled={verifying}
+                      title={tPQ("verify")}
+                    >
+                      {verifying ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3 w-3" />
+                      )}
+                      {tPQ("verify")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
                       onClick={() => window.open(group.combinedFileUrl!, "_blank")}
                     >
                       <Download className="h-3 w-3" />
@@ -1290,6 +1327,36 @@ function PrintGroupCard({
             )}
           </div>
         </div>
+
+        {/* Verify result */}
+        {verifyResult && (
+          <div
+            className={`mt-3 rounded-md border px-3 py-2 text-sm ${
+              verifyResult.ok
+                ? "border-green-300 bg-green-50 text-green-800"
+                : "border-red-300 bg-red-50 text-red-800"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-medium">
+                {verifyResult.ok ? tPQ("verifyOk") : tPQ("verifyFailed", { count: verifyResult.issues.length })}
+                <span className="ml-2 font-normal text-muted-foreground">{verifyResult.summary}</span>
+              </span>
+              <button
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => setVerifyResult(null)}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {verifyResult.issues.map((s, i) => (
+              <p key={`i${i}`} className="mt-1">❌ {s}</p>
+            ))}
+            {verifyResult.warnings.map((s, i) => (
+              <p key={`w${i}`} className="mt-1 text-amber-700">⚠️ {s}</p>
+            ))}
+          </div>
+        )}
 
         {/* Background progress bar */}
         {isProcessing && (

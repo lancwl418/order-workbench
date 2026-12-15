@@ -441,7 +441,10 @@
     "history": "历史记录",
     "printHistory": "打印历史",
     "printHistoryDescription": "查看所有过往打印组",
-    "noHistory": "暂无打印历史。"
+    "noHistory": "暂无打印历史。",
+    "verify": "核对",
+    "verifyOk": "核对通过——生产文件与订单一致",
+    "verifyFailed": "发现 {count} 个问题——先别打印"
   },
   "exceptions": {
     "title": "物流异常",
