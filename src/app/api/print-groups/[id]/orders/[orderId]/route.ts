@@ -67,7 +67,8 @@ export async function DELETE(
     return NextResponse.json({ deleted: true });
   }
 
-  // Recalculate total height
+  // Recalculate total height. The combined file still contains the removed
+  // order's sheets, so drop it too — the next download re-combines.
   const remaining = await prisma.printGroupItem.aggregate({
     where: { printGroupId: id },
     _sum: { heightInches: true },
@@ -75,7 +76,13 @@ export async function DELETE(
 
   await prisma.printGroup.update({
     where: { id },
-    data: { totalHeight: remaining._sum.heightInches || 0 },
+    data: {
+      totalHeight: remaining._sum.heightInches || 0,
+      combinedFileUrl: null,
+      downloadStatus: null,
+      downloadProgress: 0,
+      downloadError: null,
+    },
   });
 
   // Return updated group
