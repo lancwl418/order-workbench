@@ -1500,6 +1500,27 @@ function PrintedGroupCard({ group }: { group: PrintGroupWithItems }) {
   const tPQ = useTranslations("printQueue");
 
   const [expanded, setExpanded] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<{
+    ok: boolean;
+    issues: string[];
+    warnings: string[];
+    summary: string;
+  } | null>(null);
+
+  async function handleVerify() {
+    setVerifying(true);
+    setVerifyResult(null);
+    try {
+      const res = await fetch(`/api/print-groups/${group.id}/verify`, { method: "POST" });
+      if (!res.ok) throw new Error("Verify failed");
+      setVerifyResult(await res.json());
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Verify failed");
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   const orderMap = new Map<
     string,
@@ -1547,8 +1568,40 @@ function PrintedGroupCard({ group }: { group: PrintGroupWithItems }) {
               })}
             </span>
           </div>
-          <CheckCircle2 className="h-4 w-4 text-green-500" />
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={handleVerify} disabled={verifying} title={tPQ("verify")}>
+              {verifying ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+              {tPQ("verify")}
+            </Button>
+            <CheckCircle2 className="h-4 w-4 text-green-500" />
+          </div>
         </div>
+
+        {verifyResult && (
+          <div
+            className={`mt-3 rounded-md border px-3 py-2 text-sm ${
+              verifyResult.ok
+                ? "border-green-300 bg-green-50 text-green-800"
+                : "border-red-300 bg-red-50 text-red-800"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-medium">
+                {verifyResult.ok ? tPQ("verifyOk") : tPQ("verifyFailed", { count: verifyResult.issues.length })}
+                <span className="ml-2 font-normal text-muted-foreground">{verifyResult.summary}</span>
+              </span>
+              <button className="text-muted-foreground hover:text-foreground" onClick={() => setVerifyResult(null)}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {verifyResult.issues.map((s, i) => (
+              <p key={`i${i}`} className="mt-1">❌ {s}</p>
+            ))}
+            {verifyResult.warnings.map((s, i) => (
+              <p key={`w${i}`} className="mt-1 text-amber-700">⚠️ {s}</p>
+            ))}
+          </div>
+        )}
 
         {expanded && (
           <div className="mt-3 pl-7 space-y-3">
