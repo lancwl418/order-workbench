@@ -1285,13 +1285,6 @@ function PrintGroupCard({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => window.open(group.combinedFileUrl!, "_blank")}
-                    >
-                      <Download className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
                       onClick={() => {
                         navigator.clipboard.writeText(group.combinedFileUrl!);
                         toast.success(tPQ("linkCopied"));
