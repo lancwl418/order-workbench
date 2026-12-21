@@ -9,6 +9,9 @@ const createCommentSchema = z.object({
   content: z.string().min(1),
   attachments: z.array(z.string()).optional(),
   mentions: z.array(z.string()).optional(), // user IDs
+  // Sent by the "flag for CS" dialog right after it flagged the order with
+  // this comment: the flag card already carries the text and @s.
+  withFlag: z.boolean().optional(),
 });
 
 export async function GET(
@@ -142,7 +145,18 @@ export async function POST(
         where: { id: { in: mentions.filter((uid) => uid !== session.user?.id) } },
         select: { username: true, displayName: true, email: true },
       });
-      if (mentioned.length > 0) {
+      const coveredByFlagCard =
+        parsed.data.withFlag === true &&
+        (await prisma.csEvent.findFirst({
+          where: {
+            type: "cs.order_flagged",
+            orderId: id,
+            createdAt: { gte: new Date(Date.now() - 5 * 60_000) },
+            payload: { path: ["data", "note"], equals: parsed.data.content.trim() },
+          },
+          select: { id: true },
+        })) !== null;
+      if (mentioned.length > 0 && !coveredByFlagCard) {
         void recordCsEvent("cs.mention", id, {
           by: fromName,
           content: parsed.data.content,

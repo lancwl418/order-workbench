@@ -13,6 +13,16 @@ const MAX_TEXT = 500;
 const MAX_ORDERS_PER_PERSON = 15;
 const SAFE_EMAIL = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 
+/** Real Lark @ for people with a linked email; plain name for the rest. */
+function atTags(people: { name: string; email: string | null }[]): string {
+  return people.map((p) => (p.email && SAFE_EMAIL.test(p.email) ? `<at email=${p.email}></at>` : p.name)).join(" ");
+}
+
+/** Shopify order names already start with "#" ("#6249"); show exactly one. */
+export function orderNo(orderNumber: string): string {
+  return `#${orderNumber.trim().replace(/^#+/, "")}`;
+}
+
 export function clip(text: string | null | undefined, max = MAX_TEXT): string {
   const t = (text ?? "").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
@@ -32,7 +42,7 @@ export function renderCsEvent(
 ): CsDelivery {
   const base = appUrl.replace(/\/$/, "");
   const order = payload.order;
-  const orderLabel = order?.orderNumber ? `#${order.orderNumber}` : "(order)";
+  const orderLabel = order?.orderNumber ? orderNo(order.orderNumber) : "(order)";
   const orderLink = order ? { text: "Open order", url: `${base}/orders/${order.orderId}` } : undefined;
   const queueLink = { text: "CS queue", url: `${base}/cs-queue` };
   const customer = order?.customerName ? `\nCustomer: ${order.customerName}` : "";
@@ -62,7 +72,8 @@ export function renderCsEvent(
         `Flagged by: ${d.by}`,
         d.issueType ? `Issue: ${CS_ISSUE_TYPE_LABELS[d.issueType] ?? d.issueType}` : null,
         d.priority ? `Priority: ${"★".repeat(Math.min(d.priority, 5))}` : null,
-        d.note ? `\n${clip(d.note)}` : null,
+        d.mentioned?.length ? `\n${atTags(d.mentioned)}` : null,
+        d.note ? `${d.mentioned?.length ? "" : "\n"}${clip(d.note)}` : null,
       ].filter((l) => l !== null);
       return {
         kind: "group",
@@ -76,13 +87,12 @@ export function renderCsEvent(
       if (people.length === 0) return { kind: "none", reason: "no_one_mentioned" };
       // Lark card markdown: <at email=...></at> is a real @ of that person in
       // the group. People without a linked email are named in plain text.
-      const tags = people.map((p) => (p.email && SAFE_EMAIL.test(p.email) ? `<at email=${p.email}></at>` : p.name));
       const names = people.map((p) => p.name).join(", ");
       return {
         kind: "group",
         message: markdownCard(
           `💬 ${d.by} mentioned ${names} on order ${orderLabel}`,
-          [tags.join(" "), "", clip(d.content)].join("\n"),
+          [atTags(people), "", clip(d.content)].join("\n"),
           "blue",
           orderLink
         ),
@@ -141,7 +151,7 @@ export function renderCsEvent(
       const orderLinks = (orders: { orderId: string; orderNumber: string | null }[]) => {
         const shown = orders
           .slice(0, MAX_ORDERS_PER_PERSON)
-          .map((o) => `[#${o.orderNumber ?? o.orderId.slice(0, 8)}](${base}/orders/${o.orderId})`);
+          .map((o) => `[${o.orderNumber ? orderNo(o.orderNumber) : `#${o.orderId.slice(0, 8)}`}](${base}/orders/${o.orderId})`);
         const more = orders.length - shown.length;
         return shown.join(", ") + (more > 0 ? ` +${more} more` : "");
       };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clip, renderCsEvent } from "@/modules/cs/lark-cards";
+import { clip, orderNo, renderCsEvent } from "@/modules/cs/lark-cards";
 import { localDateHour } from "@/modules/cs/digest";
 import type { CsEventPayload } from "@/modules/cs/events";
 
@@ -130,5 +130,66 @@ describe("helpers", () => {
 
   it("reads the Los Angeles date and hour", () => {
     expect(localDateHour(new Date("2026-12-21T17:30:00Z"))).toEqual({ date: "2026-12-21", hour: 9 });
+  });
+});
+
+describe("order numbers", () => {
+  it("shows exactly one #", () => {
+    expect(orderNo("#6249")).toBe("#6249");
+    expect(orderNo("6249")).toBe("#6249");
+  });
+
+  it("does not double the # on cards or in the summary", () => {
+    const flagged = renderCsEvent(
+      "cs.order_flagged",
+      { order: { ...order, orderNumber: "#6249" }, data: { by: "Admin", source: "manual" } },
+      app
+    );
+    const digest = renderCsEvent(
+      "cs.daily_digest",
+      {
+        order: null,
+        data: {
+          date: "d",
+          queueOpen: 1,
+          ticketsOpen: 0,
+          oldestTicketHours: null,
+          responsesWaiting: 0,
+          byPerson: [{ name: "Angel", email: null, orders: [{ orderId: "o1", orderNumber: "#6249" }] }],
+        },
+      },
+      app
+    );
+    for (const d of [flagged, digest]) {
+      expect(cardText(d)).toContain("#6249");
+      expect(cardText(d)).not.toContain("##");
+    }
+  });
+});
+
+describe("flag with a comment", () => {
+  it("puts the comment and real @s on the one flag card", () => {
+    const d = renderCsEvent(
+      "cs.order_flagged",
+      {
+        order: { ...order, orderNumber: "#6249" },
+        data: {
+          by: "Admin",
+          source: "manual",
+          issueType: "others",
+          priority: 5,
+          note: "This is only test @Angel",
+          mentioned: [
+            { name: "Angel", email: "support@idea-max.com" },
+            { name: "Rock", email: null },
+          ],
+        },
+      },
+      app
+    );
+    const text = cardText(d);
+    expect(text).toContain("Order #6249");
+    expect(text).toContain("<at email=support@idea-max.com></at> Rock");
+    expect(text).toContain("This is only test @Angel");
   });
 });

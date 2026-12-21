@@ -81,7 +81,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
-  const updateData = parsed.data;
+  const { flagComment, ...updateData } = parsed.data;
 
   // Manual delivery-method change: flag it so Shopify sync stops overwriting
   if (
@@ -221,12 +221,27 @@ export async function PATCH(
     const fromName = session.user?.name || session.user?.email || "Someone";
     const orderNumber = existing.shopifyOrderNumber || id.slice(0, 8);
     notifyAngelCsFlagged(id, orderNumber, session.user?.id, fromName).catch(() => {});
+    // A comment written in the same flag action goes on this one card (with
+    // its @s); the cs-comments route then skips its separate @ card.
+    let mentioned: { name: string; email: string | null }[] | undefined;
+    if (flagComment && flagComment.mentions.length > 0) {
+      try {
+        const users = await prisma.user.findMany({
+          where: { id: { in: flagComment.mentions.filter((uid) => uid !== session.user?.id) } },
+          select: { username: true, displayName: true, email: true },
+        });
+        mentioned = users.map((u) => ({ name: u.displayName || u.username, email: u.email }));
+      } catch (e) {
+        console.error("[cs-events] flag mention lookup failed:", e);
+      }
+    }
     void recordCsEvent("cs.order_flagged", id, {
       by: fromName,
       source: "manual",
       issueType: updateData.csIssueType ?? existing.csIssueType,
       priority: updateData.csPriority ?? existing.csPriority,
-      note: updateData.csNote ?? existing.csNote,
+      note: flagComment ? flagComment.content : (updateData.csNote ?? existing.csNote),
+      ...(mentioned?.length ? { mentioned } : {}),
     });
   }
 
