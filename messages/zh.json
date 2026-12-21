@@ -655,6 +655,11 @@
       "statusFailed": "状态更新失败",
       "openImage": "查看设计图片",
       "badge": "设计师"
+    },
+    "byPerson": {
+      "label": "按人",
+      "everyone": "全部",
+      "unassigned": "未分配"
     }
   },
   "blanks": {

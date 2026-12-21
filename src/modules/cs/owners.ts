@@ -26,6 +26,8 @@ export interface OpenCsItem {
 export interface PersonInfo {
   name: string;
   email: string | null;
+  /** Workbench username, used for the per-person CS queue link (?owner=). */
+  username?: string;
 }
 
 export interface OrderRef {
@@ -34,8 +36,12 @@ export interface OrderRef {
 }
 
 export interface OwnerGroup extends PersonInfo {
+  userId?: string;
   orders: OrderRef[];
 }
+
+/** ?owner= value for items nobody has touched. */
+export const UNASSIGNED_OWNER = "unassigned";
 
 export function ownersOf(item: OpenCsItem): string[] {
   const latest = [...item.activity].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
@@ -59,7 +65,7 @@ export function groupByOwner(
       continue;
     }
     for (const id of owners) {
-      const g = byId.get(id) ?? { ...people.get(id)!, orders: [] };
+      const g = byId.get(id) ?? { ...people.get(id)!, userId: id, orders: [] };
       g.orders.push(ref);
       byId.set(id, g);
     }
@@ -68,4 +74,15 @@ export function groupByOwner(
     (a, b) => b.orders.length - a.orders.length || a.name.localeCompare(b.name)
   );
   return { groups, unassigned };
+}
+
+/** Order ids for one ?owner= value (a username, or "unassigned"). */
+export function orderIdsForOwner(
+  owner: string,
+  result: { groups: OwnerGroup[]; unassigned: OrderRef[] }
+): string[] {
+  const key = owner.trim().toLowerCase();
+  if (key === UNASSIGNED_OWNER) return result.unassigned.map((o) => o.orderId);
+  const g = result.groups.find((x) => x.username?.toLowerCase() === key);
+  return g ? g.orders.map((o) => o.orderId) : [];
 }

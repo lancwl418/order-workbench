@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { orderQuerySchema } from "@/lib/validators";
 import { Prisma } from "@prisma/client";
+import { loadCsOwnership, orderIdsForOwner } from "@/modules/cs";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -22,6 +23,12 @@ export async function GET(req: NextRequest) {
 
   const params = parsed.data;
   const where = buildWhereClause(params);
+
+  // CS queue filtered to one person's items (same rule as the morning summary).
+  if (params.view === "cs-queue" && params.csOwner) {
+    const ids = orderIdsForOwner(params.csOwner, await loadCsOwnership());
+    where.id = { in: ids };
+  }
 
   const validSortFields = [
     "createdAt",

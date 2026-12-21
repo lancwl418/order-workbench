@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { groupByOwner, ownersOf } from "@/modules/cs/owners";
+import { groupByOwner, orderIdsForOwner, ownersOf } from "@/modules/cs/owners";
 import { renderCsEvent } from "@/modules/cs/lark-cards";
 
 const t = (m: number) => new Date(Date.UTC(2026, 11, 20, 12, m));
 const people = new Map([
-  ["u_angel", { name: "Angel", email: "support@idea-max.com" }],
-  ["u_lyn", { name: "Lyn", email: "design@idea-max.com" }],
-  ["u_rock", { name: "Rock", email: null }],
+  ["u_angel", { name: "Angel", email: "support@idea-max.com", username: "angel" }],
+  ["u_lyn", { name: "Lyn", email: "design@idea-max.com", username: "lyn" }],
+  ["u_rock", { name: "Rock", email: null, username: "rock" }],
 ]);
 
 describe("ownersOf", () => {
@@ -61,6 +61,23 @@ describe("groupByOwner", () => {
   });
 });
 
+describe("orderIdsForOwner", () => {
+  const result = groupByOwner(
+    [
+      { orderId: "a", orderNumber: "6201", activity: [{ at: t(1), userId: "u_lyn" }] },
+      { orderId: "b", orderNumber: "6202", activity: [] },
+    ],
+    people
+  );
+  it("finds a person's orders by username, case-insensitive", () => {
+    expect(orderIdsForOwner("Lyn", result)).toEqual(["a"]);
+  });
+  it("handles unassigned and unknown people", () => {
+    expect(orderIdsForOwner("unassigned", result)).toEqual(["b"]);
+    expect(orderIdsForOwner("nobody", result)).toEqual([]);
+  });
+});
+
 describe("daily summary card", () => {
   it("lists each person's orders with an @ and links", () => {
     const d = renderCsEvent(
@@ -74,7 +91,7 @@ describe("daily summary card", () => {
           oldestTicketHours: 5,
           responsesWaiting: 0,
           byPerson: [
-            { name: "Lyn", email: "design@idea-max.com", orders: [{ orderId: "b", orderNumber: "6202" }] },
+            { name: "Lyn", email: "design@idea-max.com", username: "lyn", orders: [{ orderId: "b", orderNumber: "6202" }] },
             { name: "Rock", email: null, orders: [{ orderId: "c", orderNumber: "6203" }] },
           ],
           unassigned: [{ orderId: "d", orderNumber: "6204" }],
@@ -85,10 +102,10 @@ describe("daily summary card", () => {
     expect(d.kind).toBe("group");
     const text = d.kind === "group" ? JSON.stringify(d.message.content) : "";
     expect(text).toContain("CS queue: **4**");
-    expect(text).toContain("<at email=design@idea-max.com></at> · 1");
+    expect(text).toContain("<at email=design@idea-max.com></at> · [1 open](https://wb.example.com/cs-queue?owner=lyn)");
     expect(text).toContain("[#6202](https://wb.example.com/orders/b)");
     expect(text).toContain("**Rock** · 1");
-    expect(text).toContain("**Unassigned** · 1");
+    expect(text).toContain("**Unassigned** · [1 open](https://wb.example.com/cs-queue?owner=unassigned)");
   });
 
   it("caps long lists", () => {

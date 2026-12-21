@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useCallback, useRef } from "react";
+import { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import useSWR from "swr";
 import { useTranslations } from "next-intl";
@@ -58,8 +58,34 @@ export default function CSQueuePage() {
     isLoading,
     setPage,
     setSort,
+    setCsOwner,
+    filters,
     refresh,
   } = useOrders("cs-queue");
+
+  // Per-person view (?owner=<username> or ?owner=unassigned), the same split
+  // as the morning Lark summary. Read from the URL on load so the summary's
+  // links open straight onto that person's items.
+  useEffect(() => {
+    const owner = new URLSearchParams(window.location.search).get("owner");
+    if (owner) setCsOwner(owner);
+  }, [setCsOwner]);
+
+  const selectOwner = useCallback(
+    (owner: string | undefined) => {
+      setCsOwner(owner);
+      const url = new URL(window.location.href);
+      if (owner) url.searchParams.set("owner", owner);
+      else url.searchParams.delete("owner");
+      window.history.replaceState(null, "", url.toString());
+    },
+    [setCsOwner]
+  );
+
+  const { data: owners, mutate: refreshOwners } = useSWR<{
+    people: { username: string; name: string; count: number }[];
+    unassigned: number;
+  }>("/api/cs-queue/owners", fetcher);
 
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [sheetOrder, setSheetOrder] = useState<OrderListItem | null>(null);
@@ -76,13 +102,14 @@ export default function CSQueuePage() {
         if (!res.ok) throw new Error("Failed to resolve");
         toast.success("CS flag removed");
         refresh();
+        refreshOwners();
       } catch {
         toast.error("Failed to resolve CS issue");
       } finally {
         setResolvingId(null);
       }
     },
-    [refresh]
+    [refresh, refreshOwners]
   );
 
   const handleIssueTypeChange = useCallback(
@@ -318,6 +345,31 @@ export default function CSQueuePage() {
         </TabsList>
 
         <TabsContent value="flagged">
+          {owners && (owners.people.length > 0 || owners.unassigned > 0) && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">{tCS("byPerson.label")}</span>
+              <OwnerChip active={!filters.csOwner} onClick={() => selectOwner(undefined)}>
+                {tCS("byPerson.everyone")}
+              </OwnerChip>
+              {owners.people.map((p) => (
+                <OwnerChip
+                  key={p.username}
+                  active={filters.csOwner?.toLowerCase() === p.username.toLowerCase()}
+                  onClick={() => selectOwner(p.username)}
+                >
+                  {p.name} · {p.count}
+                </OwnerChip>
+              ))}
+              {owners.unassigned > 0 && (
+                <OwnerChip
+                  active={filters.csOwner === "unassigned"}
+                  onClick={() => selectOwner("unassigned")}
+                >
+                  {tCS("byPerson.unassigned")} · {owners.unassigned}
+                </OwnerChip>
+              )}
+            </div>
+          )}
           <DataTable
             columns={columns}
             data={orders}
@@ -351,6 +403,34 @@ export default function CSQueuePage() {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+/* ─── Person filter chip ────────────────────────────────────────── */
+
+function OwnerChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={
+        "rounded-full border px-3 py-1 text-xs transition-colors " +
+        (active
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-background text-muted-foreground hover:text-foreground")
+      }
+    >
+      {children}
+    </button>
   );
 }
 

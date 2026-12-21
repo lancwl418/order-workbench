@@ -8,3 +8,6 @@ export type { CsEventType, CsEventData, CsEventPayload, OrderSnapshot } from "./
 export { dispatchPendingCsEvents } from "./dispatch";
 export { maybeRecordDailyDigest } from "./digest";
 export { renderCsEvent } from "./lark-cards";
+export { loadCsOwnership } from "./ownership";
+export { orderIdsForOwner, UNASSIGNED_OWNER } from "./owners";
+export type { OwnerGroup, OrderRef } from "./owners";

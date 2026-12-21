@@ -37,6 +37,8 @@ export const orderQuerySchema = z.object({
     .default("all"),
   delayFlag: z.coerce.boolean().optional(),
   csFlag: z.coerce.boolean().optional(),
+  /** CS queue only: a username, or "unassigned" (see modules/cs/owners.ts). */
+  csOwner: z.string().trim().min(1).max(64).optional(),
 });
 
 export const orderUpdateSchema = z.object({
