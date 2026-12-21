@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { recordCsEvent } from "@/modules/cs";
 
 const VALID_TYPES = ["RESHIP", "REFUND", "CONTACT_SUPPORT"] as const;
 
@@ -71,6 +72,13 @@ export async function POST(
       },
     }),
   ]);
+
+  void recordCsEvent("cs.customer_responded", response.exception.orderId, {
+    responseType,
+    needByDate: responseType === "RESHIP" && needByDate ? String(needByDate) : null,
+    noRush: responseType === "RESHIP" ? !!noRush : false,
+    comments: typeof comments === "string" ? comments : null,
+  });
 
   return NextResponse.json({ success: true });
 }

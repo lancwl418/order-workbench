@@ -5,7 +5,8 @@ let angelUserId: string | null | undefined; // undefined = not yet looked up
 async function getAngelUserId(): Promise<string | null> {
   if (angelUserId !== undefined) return angelUserId;
   const angel = await prisma.user.findUnique({
-    where: { username: "angel" },
+    // CS owner for in-app "flagged" notifications; set CS_OWNER_USERNAME to change.
+    where: { username: process.env.CS_OWNER_USERNAME || "angel" },
     select: { id: true },
   });
   angelUserId = angel?.id ?? null;

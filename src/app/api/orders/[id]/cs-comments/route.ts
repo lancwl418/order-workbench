@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notifyAngelCsFlagged } from "@/lib/notifications";
+import { recordCsEvent } from "@/modules/cs";
 import { z } from "zod";
 
 const createCommentSchema = z.object({
@@ -105,6 +106,13 @@ export async function POST(
     const fromName = session.user?.name || session.user?.email || "Someone";
     const orderNumber = order.shopifyOrderNumber || id.slice(0, 8);
     notifyAngelCsFlagged(id, orderNumber, session.user?.id, fromName).catch(() => {});
+    void recordCsEvent("cs.order_flagged", id, {
+      by: fromName,
+      source: "comment",
+      issueType: order.csIssueType,
+      priority: order.csPriority,
+      note: parsed.data.content,
+    });
   }
 
   // Create notifications for mentioned users
@@ -125,6 +133,25 @@ export async function POST(
           fromUserId: session.user?.id,
         })),
     });
+
+    // Lark direct message to everyone mentioned who has a linked email.
+    // Best effort: never fail the comment over a notification.
+    try {
+      const mentioned = await prisma.user.findMany({
+        where: { id: { in: mentions.filter((uid) => uid !== session.user?.id) }, email: { not: null } },
+        select: { email: true },
+      });
+      const mentionedEmails = mentioned.map((u) => u.email).filter((e): e is string => Boolean(e));
+      if (mentionedEmails.length > 0) {
+        void recordCsEvent("cs.mention", id, {
+          by: fromName,
+          content: parsed.data.content,
+          mentionedEmails,
+        });
+      }
+    } catch (e) {
+      console.error("[cs-events] mention lookup failed:", e);
+    }
   }
 
   return NextResponse.json(comment, { status: 201 });

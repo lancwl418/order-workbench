@@ -9,6 +9,7 @@ import {
   markOrderReadyForPickupInShopify,
 } from "@/lib/shopify/fulfillments";
 import { notifyAngelCsFlagged } from "@/lib/notifications";
+import { recordCsEvent } from "@/modules/cs";
 
 export async function GET(
   _req: NextRequest,
@@ -220,6 +221,13 @@ export async function PATCH(
     const fromName = session.user?.name || session.user?.email || "Someone";
     const orderNumber = existing.shopifyOrderNumber || id.slice(0, 8);
     notifyAngelCsFlagged(id, orderNumber, session.user?.id, fromName).catch(() => {});
+    void recordCsEvent("cs.order_flagged", id, {
+      by: fromName,
+      source: "manual",
+      issueType: updateData.csIssueType ?? existing.csIssueType,
+      priority: updateData.csPriority ?? existing.csPriority,
+      note: updateData.csNote ?? existing.csNote,
+    });
   }
 
   // Auto-create exception when CS flags shipping_issue
