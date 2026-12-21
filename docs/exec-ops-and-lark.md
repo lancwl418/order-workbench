@@ -31,7 +31,7 @@ Every CS action is recorded in the `cs_events` outbox (`src/modules/cs`):
 | `cs.mention` (@ in a CS comment) | card in the CS group with a real Lark @ of each mentioned person (by linked email; people without one are named in plain text). No direct message. |
 | `cs.customer_responded` (reship / refund / contact support) | card in the CS group |
 | `cs.ticket_replied`, `cs.ticket_status` | reply in the ticket's thread |
-| `cs.daily_digest` | morning summary in the CS group (`CS_DIGEST_HOUR`, default 9, LA time) |
+| `cs.daily_digest` | morning summary in the CS group (`CS_DIGEST_HOUR`, default 9, LA time): totals, then open CS-queue orders grouped by who they sit with (latest comment @mention, else whoever commented, flagged or replied last; @ of each person with a linked email), plus Unassigned. See `src/modules/cs/owners.ts`. |
 
 The server delivers pending events every 2 minutes (`src/instrumentation.ts`);
 `/api/cron/cs-events` (Bearer `CRON_SECRET`) does the same for an external

@@ -9,6 +9,7 @@ export type CsDelivery =
   | { kind: "none"; reason: string };
 
 const MAX_TEXT = 500;
+const MAX_ORDERS_PER_PERSON = 15;
 const SAFE_EMAIL = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 
 export function clip(text: string | null | undefined, max = MAX_TEXT): string {
@@ -130,12 +131,30 @@ export function renderCsEvent(
           : d.oldestTicketHours >= 48
             ? `${Math.floor(d.oldestTicketHours / 24)} days`
             : `${d.oldestTicketHours} hours`;
-      const md = [
+      const totals = [
         `CS queue: **${d.queueOpen}**`,
         `Open designer tickets: **${d.ticketsOpen}**`,
         `Oldest ticket waiting: **${oldest}**`,
         `Customer responses waiting: **${d.responsesWaiting}**`,
-      ].join("\n");
+      ];
+      const orderLinks = (orders: { orderId: string; orderNumber: string | null }[]) => {
+        const shown = orders
+          .slice(0, MAX_ORDERS_PER_PERSON)
+          .map((o) => `[#${o.orderNumber ?? o.orderId.slice(0, 8)}](${base}/orders/${o.orderId})`);
+        const more = orders.length - shown.length;
+        return shown.join(", ") + (more > 0 ? ` +${more} more` : "");
+      };
+      const sections: string[] = [];
+      for (const p of d.byPerson ?? []) {
+        const who = p.email && SAFE_EMAIL.test(p.email) ? `<at email=${p.email}></at>` : `**${p.name}**`;
+        sections.push(`${who} · ${p.orders.length}\n${orderLinks(p.orders)}`);
+      }
+      if (d.unassigned?.length) {
+        sections.push(`**Unassigned** · ${d.unassigned.length}\n${orderLinks(d.unassigned)}`);
+      }
+      const md = [totals.join("\n"), ...(sections.length ? ["", "**By person**", sections.join("\n\n")] : [])].join(
+        "\n"
+      );
       return { kind: "group", message: markdownCard(`☀️ CS daily summary · ${d.date}`, md, "indigo", queueLink) };
     }
   }
