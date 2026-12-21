@@ -611,7 +611,8 @@
       "issueType": "Issue Type",
       "csNotes": "CS Notes",
       "date": "Date",
-      "actions": "Actions"
+      "actions": "Actions",
+      "owner": "With"
     },
     "summaryPanel": {
       "title": "CS Issues Overview",
@@ -659,7 +660,8 @@
     "byPerson": {
       "label": "By person",
       "everyone": "Everyone",
-      "unassigned": "Unassigned"
+      "unassigned": "Unassigned",
+      "raisedBy": "from {name}"
     }
   },
   "blanks": {

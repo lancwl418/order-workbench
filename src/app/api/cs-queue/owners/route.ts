@@ -14,5 +14,17 @@ export async function GET() {
       .filter((g) => g.username)
       .map((g) => ({ username: g.username, name: g.name, count: g.orders.length })),
     unassigned: unassigned.length,
+    // Per order: who raised it and who it sits with now (for the queue table).
+    items: Object.fromEntries(
+      [
+        ...groups.flatMap((g) => g.orders.map((o) => [o.orderId, o.raisedBy ?? null, g.name] as const)),
+        ...unassigned.map((o) => [o.orderId, o.raisedBy ?? null, null] as const),
+      ].reduce((acc, [orderId, raisedBy, holder]) => {
+        const cur = acc.get(orderId) ?? { raisedBy, with: [] as string[] };
+        if (holder) cur.with.push(holder);
+        acc.set(orderId, cur);
+        return acc;
+      }, new Map<string, { raisedBy: string | null; with: string[] }>())
+    ),
   });
 }

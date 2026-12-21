@@ -85,7 +85,9 @@ export default function CSQueuePage() {
   const { data: owners, mutate: refreshOwners } = useSWR<{
     people: { username: string; name: string; count: number }[];
     unassigned: number;
+    items?: Record<string, { raisedBy: string | null; with: string[] }>;
   }>("/api/cs-queue/owners", fetcher);
+  const ownerItems = owners?.items;
 
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [sheetOrder, setSheetOrder] = useState<OrderListItem | null>(null);
@@ -251,6 +253,26 @@ export default function CSQueuePage() {
         },
       },
       {
+        id: "csOwner",
+        header: tCS("columns.owner"),
+        cell: ({ row }) => {
+          const info = ownerItems?.[row.original.id];
+          if (!info) return <span className="text-muted-foreground">-</span>;
+          return (
+            <div className="text-xs leading-tight">
+              <div className="font-medium">
+                {info.with.length ? info.with.join(", ") : tCS("byPerson.unassigned")}
+              </div>
+              {info.raisedBy && !info.with.includes(info.raisedBy) && (
+                <div className="text-muted-foreground">
+                  {tCS("byPerson.raisedBy", { name: info.raisedBy })}
+                </div>
+              )}
+            </div>
+          );
+        },
+      },
+      {
         accessorKey: "shopifyCreatedAt",
         header: tCS("columns.date"),
         cell: ({ row }) => (
@@ -292,7 +314,7 @@ export default function CSQueuePage() {
         },
       },
     ],
-    [resolvingId, handleResolve, handleIssueTypeChange, handlePriorityChange, tCS, tIssue]
+    [resolvingId, handleResolve, handleIssueTypeChange, handlePriorityChange, tCS, tIssue, ownerItems]
   );
 
   const columnVisibility = useMemo(

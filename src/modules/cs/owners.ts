@@ -7,20 +7,30 @@
  *   - a comment that @mentions someone hands the item to those people;
  *   - otherwise it sits with whoever wrote / flagged / replied last;
  *   - no person activity at all (e.g. only a designer ticket) = Unassigned.
- * Pure, so it is unit-tested.
+ * A comment that flags the order writes its "flagged" log a moment after the
+ * comment; that log is part of the same action and never outranks the
+ * comment's @. Each item also records who raised it (the last flag), shown
+ * next to the order. Pure, so it is unit-tested.
  */
+
+/** A flag log this soon after the same person's comment is the same action. */
+export const SAME_ACTION_MS = 2 * 60_000;
 
 export interface OwnerActivity {
   at: Date;
   userId: string | null;
   /** User ids @mentioned (comments only). */
   mentions?: string[];
+  kind?: "comment" | "flag" | "reply";
 }
 
 export interface OpenCsItem {
   orderId: string;
   orderNumber: string | null;
   activity: OwnerActivity[];
+  /** Who put it in the CS queue: a Workbench user, or a name (designer). */
+  raisedByUserId?: string | null;
+  raisedByName?: string | null;
 }
 
 export interface PersonInfo {
@@ -33,6 +43,8 @@ export interface PersonInfo {
 export interface OrderRef {
   orderId: string;
   orderNumber: string | null;
+  /** Display name of who raised it, when known. */
+  raisedBy?: string | null;
 }
 
 export interface OwnerGroup extends PersonInfo {
@@ -44,7 +56,18 @@ export interface OwnerGroup extends PersonInfo {
 export const UNASSIGNED_OWNER = "unassigned";
 
 export function ownersOf(item: OpenCsItem): string[] {
-  const latest = [...item.activity].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+  const comments = item.activity.filter((a) => a.kind === "comment");
+  const counted = item.activity.filter(
+    (a) =>
+      a.kind !== "flag" ||
+      !comments.some(
+        (c) =>
+          c.userId === a.userId &&
+          a.at.getTime() >= c.at.getTime() &&
+          a.at.getTime() - c.at.getTime() <= SAME_ACTION_MS
+      )
+  );
+  const latest = [...counted].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
   if (!latest) return [];
   const handedTo = (latest.mentions ?? []).filter((id) => id && id !== latest.userId);
   if (handedTo.length > 0) return [...new Set(handedTo)];
@@ -58,7 +81,9 @@ export function groupByOwner(
   const byId = new Map<string, OwnerGroup>();
   const unassigned: OrderRef[] = [];
   for (const item of items) {
-    const ref = { orderId: item.orderId, orderNumber: item.orderNumber };
+    const raisedBy =
+      (item.raisedByUserId ? people.get(item.raisedByUserId)?.name : null) ?? item.raisedByName ?? null;
+    const ref: OrderRef = { orderId: item.orderId, orderNumber: item.orderNumber, raisedBy };
     const owners = ownersOf(item).filter((id) => people.has(id));
     if (owners.length === 0) {
       unassigned.push(ref);

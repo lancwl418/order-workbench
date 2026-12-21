@@ -21,7 +21,9 @@ export async function loadCsOwnership(): Promise<{ groups: OwnerGroup[]; unassig
         select: { userId: true, createdAt: true },
       },
       csTickets: {
+        orderBy: { createdAt: "desc" },
         select: {
+          createdBy: true,
           replies: {
             where: { userId: { not: null } },
             orderBy: { createdAt: "desc" },
@@ -37,12 +39,21 @@ export async function loadCsOwnership(): Promise<{ groups: OwnerGroup[]; unassig
     orderId: o.id,
     orderNumber: o.shopifyOrderNumber,
     activity: [
-      ...o.csComments.map((c) => ({ at: c.createdAt, userId: c.userId, mentions: c.mentions })),
-      ...o.orderLogs.map((l) => ({ at: l.createdAt, userId: l.userId })),
-      ...o.csTickets.flatMap((t) => t.replies.map((r) => ({ at: r.createdAt, userId: r.userId }))),
+      ...o.csComments.map((c) => ({ at: c.createdAt, userId: c.userId, mentions: c.mentions, kind: "comment" as const })),
+      ...o.orderLogs.map((l) => ({ at: l.createdAt, userId: l.userId, kind: "flag" as const })),
+      ...o.csTickets.flatMap((t) =>
+        t.replies.map((r) => ({ at: r.createdAt, userId: r.userId, kind: "reply" as const }))
+      ),
     ],
+    raisedByUserId: o.orderLogs[0]?.userId ?? null,
+    raisedByName: o.orderLogs[0] ? null : (o.csTickets[0]?.createdBy ?? null),
   }));
-  const userIds = [...new Set(items.flatMap(ownersOf))];
+  const userIds = [
+    ...new Set([
+      ...items.flatMap(ownersOf),
+      ...items.map((i) => i.raisedByUserId).filter((id): id is string => Boolean(id)),
+    ]),
+  ];
   const users = userIds.length
     ? await prisma.user.findMany({
         where: { id: { in: userIds } },
