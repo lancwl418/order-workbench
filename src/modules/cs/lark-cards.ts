@@ -9,6 +9,7 @@ export type CsDelivery =
   | { kind: "none"; reason: string };
 
 const MAX_TEXT = 500;
+const SAFE_EMAIL = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 
 export function clip(text: string | null | undefined, max = MAX_TEXT): string {
   const t = (text ?? "").trim();
@@ -68,13 +69,18 @@ export function renderCsEvent(
     }
     case "cs.mention": {
       const d = payload.data as CsEventPayload<"cs.mention">["data"];
-      if (d.mentionedEmails.length === 0) return { kind: "none", reason: "no_linked_email" };
+      const people =
+        d.mentioned ?? (d.mentionedEmails ?? []).map((email) => ({ name: email.split("@")[0], email }));
+      if (people.length === 0) return { kind: "none", reason: "no_one_mentioned" };
+      // Lark card markdown: <at email=...></at> is a real @ of that person in
+      // the group. People without a linked email are named in plain text.
+      const tags = people.map((p) => (p.email && SAFE_EMAIL.test(p.email) ? `<at email=${p.email}></at>` : p.name));
+      const names = people.map((p) => p.name).join(", ");
       return {
-        kind: "people",
-        emails: d.mentionedEmails,
+        kind: "group",
         message: markdownCard(
-          `💬 ${d.by} mentioned you on order ${orderLabel}`,
-          clip(d.content),
+          `💬 ${d.by} mentioned ${names} on order ${orderLabel}`,
+          [tags.join(" "), "", clip(d.content)].join("\n"),
           "blue",
           orderLink
         ),

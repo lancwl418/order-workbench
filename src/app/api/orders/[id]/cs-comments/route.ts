@@ -134,19 +134,19 @@ export async function POST(
         })),
     });
 
-    // Lark direct message to everyone mentioned who has a linked email.
-    // Best effort: never fail the comment over a notification.
+    // Lark: post in the CS group and @ everyone mentioned (by linked email;
+    // people without one are named in plain text). Best effort: never fail
+    // the comment over a notification.
     try {
       const mentioned = await prisma.user.findMany({
-        where: { id: { in: mentions.filter((uid) => uid !== session.user?.id) }, email: { not: null } },
-        select: { email: true },
+        where: { id: { in: mentions.filter((uid) => uid !== session.user?.id) } },
+        select: { username: true, displayName: true, email: true },
       });
-      const mentionedEmails = mentioned.map((u) => u.email).filter((e): e is string => Boolean(e));
-      if (mentionedEmails.length > 0) {
+      if (mentioned.length > 0) {
         void recordCsEvent("cs.mention", id, {
           by: fromName,
           content: parsed.data.content,
-          mentionedEmails,
+          mentioned: mentioned.map((u) => ({ name: u.displayName || u.username, email: u.email })),
         });
       }
     } catch (e) {

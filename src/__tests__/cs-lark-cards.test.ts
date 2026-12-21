@@ -41,14 +41,39 @@ describe("renderCsEvent", () => {
     expect(d).toEqual({ kind: "none", reason: "covered_by_ticket" });
   });
 
-  it("sends @mentions as direct messages by email", () => {
+  it("posts @mentions in the CS group with a real Lark @", () => {
     const d = renderCsEvent(
       "cs.mention",
-      { order, data: { by: "Angel", content: "please check", mentionedEmails: ["design@idea-max.com"] } },
+      {
+        order,
+        data: {
+          by: "Angel",
+          content: "please check",
+          mentioned: [
+            { name: "Lyn", email: "design@idea-max.com" },
+            { name: "Rock", email: null },
+          ],
+        },
+      },
       app
     );
-    expect(d.kind).toBe("people");
-    if (d.kind === "people") expect(d.emails).toEqual(["design@idea-max.com"]);
+    expect(d.kind).toBe("group");
+    const text = cardText(d);
+    expect(text).toContain("<at email=design@idea-max.com></at>");
+    expect(text).toContain("Rock");
+    expect(text).not.toContain("<at email=null");
+    expect(text).toContain("Angel mentioned Lyn, Rock");
+    expect(text).toContain("please check");
+  });
+
+  it("still renders older mention events that only had emails", () => {
+    const d = renderCsEvent(
+      "cs.mention",
+      { order, data: { by: "Angel", content: "hi", mentionedEmails: ["rob@idea-max.com"] } },
+      app
+    );
+    expect(d.kind).toBe("group");
+    expect(cardText(d)).toContain("<at email=rob@idea-max.com></at>");
   });
 
   it("threads replies and status changes under the ticket", () => {
