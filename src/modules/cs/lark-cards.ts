@@ -1,6 +1,7 @@
 import { markdownCard, type LarkMessage } from "@/lib/lark/client";
 import { CS_ISSUE_TYPE_LABELS } from "@/lib/constants";
 import type { CsEventPayload, CsEventType } from "./events";
+import { UNASSIGNED_OWNER } from "./owners";
 
 /** Where a rendered event goes and how. Pure, so it is unit-tested. */
 export type CsDelivery =
@@ -145,12 +146,16 @@ export function renderCsEvent(
         return shown.join(", ") + (more > 0 ? ` +${more} more` : "");
       };
       const sections: string[] = [];
+      const ownerUrl = (owner: string) => `${base}/cs-queue?owner=${encodeURIComponent(owner)}`;
       for (const p of d.byPerson ?? []) {
         const who = p.email && SAFE_EMAIL.test(p.email) ? `<at email=${p.email}></at>` : `**${p.name}**`;
-        sections.push(`${who} · ${p.orders.length}\n${orderLinks(p.orders)}`);
+        const count = p.username ? `[${p.orders.length} open](${ownerUrl(p.username)})` : String(p.orders.length);
+        sections.push(`${who} · ${count}\n${orderLinks(p.orders)}`);
       }
       if (d.unassigned?.length) {
-        sections.push(`**Unassigned** · ${d.unassigned.length}\n${orderLinks(d.unassigned)}`);
+        sections.push(
+          `**Unassigned** · [${d.unassigned.length} open](${ownerUrl(UNASSIGNED_OWNER)})\n${orderLinks(d.unassigned)}`
+        );
       }
       const md = [totals.join("\n"), ...(sections.length ? ["", "**By person**", sections.join("\n\n")] : [])].join(
         "\n"

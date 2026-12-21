@@ -655,6 +655,11 @@
       "statusFailed": "Failed to update status",
       "openImage": "Open design image",
       "badge": "Designer"
+    },
+    "byPerson": {
+      "label": "By person",
+      "everyone": "Everyone",
+      "unassigned": "Unassigned"
     }
   },
   "blanks": {

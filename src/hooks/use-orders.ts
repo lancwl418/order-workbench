@@ -16,6 +16,8 @@ export type OrderFilters = {
   sort: string;
   dir: "asc" | "desc";
   view: string;
+  /** CS queue: a username or "unassigned". */
+  csOwner?: string;
 };
 
 const defaultFilters: OrderFilters = {
@@ -81,6 +83,11 @@ export function useOrders(initialView: string = "all") {
     []
   );
 
+  const setCsOwner = useCallback(
+    (csOwner: string | undefined) => setFilters((f) => ({ ...f, csOwner, page: 1 })),
+    []
+  );
+
   const resetFilters = useCallback(
     () => setFilters({ ...defaultFilters, view: initialView }),
     [initialView]
@@ -98,6 +105,7 @@ export function useOrders(initialView: string = "all") {
     setStatus,
     setShippingRoute,
     setSort,
+    setCsOwner,
     resetFilters,
     refresh: mutate,
   };
