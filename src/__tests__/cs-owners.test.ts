@@ -42,6 +42,35 @@ describe("ownersOf", () => {
   });
 });
 
+describe("flag logged by the same comment", () => {
+  it("keeps the comment's @ (order #6069 case)", () => {
+    const at = new Date(Date.UTC(2026, 11, 10, 17, 34, 50, 125));
+    expect(
+      ownersOf({
+        orderId: "o6069",
+        orderNumber: "#6069",
+        activity: [
+          { at, userId: "u_linda", mentions: ["u_angel"], kind: "comment" },
+          { at: new Date(at.getTime() + 47), userId: "u_linda", kind: "flag" },
+        ],
+      })
+    ).toEqual(["u_angel"]);
+  });
+
+  it("still counts a later, separate flag", () => {
+    expect(
+      ownersOf({
+        orderId: "o1",
+        orderNumber: "1",
+        activity: [
+          { at: t(1), userId: "u_angel", mentions: ["u_lyn"], kind: "comment" },
+          { at: t(30), userId: "u_rock", kind: "flag" },
+        ],
+      })
+    ).toEqual(["u_rock"]);
+  });
+});
+
 describe("groupByOwner", () => {
   it("groups by person, most items first, with an Unassigned bucket", () => {
     const { groups, unassigned } = groupByOwner(
@@ -75,6 +104,55 @@ describe("orderIdsForOwner", () => {
   it("handles unassigned and unknown people", () => {
     expect(orderIdsForOwner("unassigned", result)).toEqual(["b"]);
     expect(orderIdsForOwner("nobody", result)).toEqual([]);
+  });
+});
+
+describe("raised by", () => {
+  it("records who raised each order", () => {
+    const { groups, unassigned } = groupByOwner(
+      [
+        {
+          orderId: "a",
+          orderNumber: "#6069",
+          activity: [{ at: t(1), userId: "u_rock", mentions: ["u_angel"], kind: "comment" }],
+          raisedByUserId: "u_rock",
+        },
+        { orderId: "b", orderNumber: "#6300", activity: [], raisedByName: "Designer Kim" },
+      ],
+      people
+    );
+    expect(groups[0].orders[0].raisedBy).toBe("Rock");
+    expect(unassigned[0].raisedBy).toBe("Designer Kim");
+  });
+
+  it("shows it in the summary unless the holder raised it", () => {
+    const d = renderCsEvent(
+      "cs.daily_digest",
+      {
+        order: null,
+        data: {
+          date: "d",
+          queueOpen: 2,
+          ticketsOpen: 0,
+          oldestTicketHours: null,
+          responsesWaiting: 0,
+          byPerson: [
+            {
+              name: "Angel",
+              email: null,
+              orders: [
+                { orderId: "a", orderNumber: "#6069", raisedBy: "Linda Cai" },
+                { orderId: "b", orderNumber: "#6017", raisedBy: "Angel" },
+              ],
+            },
+          ],
+        },
+      },
+      "https://wb.example.com"
+    );
+    const text = d.kind === "group" ? JSON.stringify(d.message.content) : "";
+    expect(text).toContain("[#6069](https://wb.example.com/orders/a) (from Linda Cai)");
+    expect(text).not.toContain("(from Angel)");
   });
 });
 

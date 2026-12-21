@@ -148,10 +148,15 @@ export function renderCsEvent(
         `Oldest ticket waiting: **${oldest}**`,
         `Customer responses waiting: **${d.responsesWaiting}**`,
       ];
-      const orderLinks = (orders: { orderId: string; orderNumber: string | null }[]) => {
-        const shown = orders
-          .slice(0, MAX_ORDERS_PER_PERSON)
-          .map((o) => `[${o.orderNumber ? orderNo(o.orderNumber) : `#${o.orderId.slice(0, 8)}`}](${base}/orders/${o.orderId})`);
+      // Each order with who raised it, unless that is the person it now sits with.
+      const orderLinks = (
+        orders: { orderId: string; orderNumber: string | null; raisedBy?: string | null }[],
+        holder?: string
+      ) => {
+        const shown = orders.slice(0, MAX_ORDERS_PER_PERSON).map((o) => {
+          const link = `[${o.orderNumber ? orderNo(o.orderNumber) : `#${o.orderId.slice(0, 8)}`}](${base}/orders/${o.orderId})`;
+          return o.raisedBy && o.raisedBy !== holder ? `${link} (from ${o.raisedBy})` : link;
+        });
         const more = orders.length - shown.length;
         return shown.join(", ") + (more > 0 ? ` +${more} more` : "");
       };
@@ -160,7 +165,7 @@ export function renderCsEvent(
       for (const p of d.byPerson ?? []) {
         const who = p.email && SAFE_EMAIL.test(p.email) ? `<at email=${p.email}></at>` : `**${p.name}**`;
         const count = p.username ? `[${p.orders.length} open](${ownerUrl(p.username)})` : String(p.orders.length);
-        sections.push(`${who} · ${count}\n${orderLinks(p.orders)}`);
+        sections.push(`${who} · ${count}\n${orderLinks(p.orders, p.name)}`);
       }
       if (d.unassigned?.length) {
         sections.push(

@@ -611,7 +611,8 @@
       "issueType": "问题类型",
       "csNotes": "客服备注",
       "date": "日期",
-      "actions": "操作"
+      "actions": "操作",
+      "owner": "负责人"
     },
     "summaryPanel": {
       "title": "客服问题概览",
@@ -659,7 +660,8 @@
     "byPerson": {
       "label": "按人",
       "everyone": "全部",
-      "unassigned": "未分配"
+      "unassigned": "未分配",
+      "raisedBy": "由 {name} 发起"
     }
   },
   "blanks": {
