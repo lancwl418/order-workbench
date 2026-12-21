@@ -375,6 +375,38 @@ describe("transformShopifyOrder", () => {
       ]);
     });
 
+    it("reads numbered sheets (_Gangsheet PNG 2, 3) in sheet order", () => {
+      const { items } = transformShopifyOrder(
+        makeShopifyOrder({
+          line_items: [
+            {
+              id: 5012,
+              title: "Custom DTF Transfers by Size",
+              quantity: 1,
+              price: "48.00",
+              product_id: 9485248233707,
+              fulfillable_quantity: 1,
+              properties: [
+                { name: "Merged gangsheet", value: "https://pub-abc.r2.dev/merged.png" },
+                { name: "_Gangsheet PNG 3", value: "https://pub-abc.r2.dev/y_sheet_3.png" },
+                { name: "_Gangsheet PNG", value: "https://pub-abc.r2.dev/y_sheet_1.png" },
+                { name: "_Gangsheet PNG 2", value: "https://pub-abc.r2.dev/y_sheet_2.png" },
+                { name: "_Design PNG", value: "https://pub-abc.r2.dev/design.png" },
+              ],
+            },
+          ],
+        })
+      );
+
+      expect(items[0].itemType).toBe("gangsheet");
+      expect(items[0].designFileUrl).toBe("https://pub-abc.r2.dev/y_sheet_1.png");
+      expect(items[0].designFileUrls).toEqual([
+        "https://pub-abc.r2.dev/y_sheet_1.png",
+        "https://pub-abc.r2.dev/y_sheet_2.png",
+        "https://pub-abc.r2.dev/y_sheet_3.png",
+      ]);
+    });
+
     it("treats Custom Christmas Transfers by Size as a Transfer by Size product", () => {
       const { items } = transformShopifyOrder(
         makeShopifyOrder({
