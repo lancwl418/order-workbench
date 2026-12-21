@@ -65,6 +65,9 @@ export interface CsEventData {
     ticketsOpen: number;
     oldestTicketHours: number | null;
     responsesWaiting: number;
+    /** Open CS-queue orders grouped by who they sit with (see owners.ts). */
+    byPerson?: { name: string; email: string | null; orders: { orderId: string; orderNumber: string | null }[] }[];
+    unassigned?: { orderId: string; orderNumber: string | null }[];
   };
 }
 
