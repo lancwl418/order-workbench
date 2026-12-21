@@ -91,6 +91,10 @@ model User {
   username       String   @unique
   hashedPassword String   @map("hashed_password")
   displayName    String?  @map("display_name")
+  // Company email (e.g. support@idea-max.com). Login stays username +
+  // password; the email links this account to the same person in Lark and
+  // the exec view. Filled by scripts/link-user-emails.mjs.
+  email          String?  @unique
   role           String   @default("operator") // "admin" | "operator" | "cs"
   isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at")
@@ -781,4 +785,27 @@ model ExceptionResponse {
 
   @@index([token])
   @@map("exception_responses")
+}
+
+// Outbox of customer-service events (ticket created, order flagged for CS,
+// @mention, customer response, ticket replied/resolved). Every CS action is
+// written here first; deliverers (Lark today, another CS system later) read
+// from this table and never query orders directly. payload carries an order
+// snapshot so a future standalone CS system can consume the same stream.
+// No foreign key to orders on purpose — CS is meant to split out later.
+model CsEvent {
+  id            String    @id @default(cuid())
+  type          String // see src/modules/cs/events.ts CsEventType
+  orderId       String?   @map("order_id")
+  payload       Json
+  createdAt     DateTime  @default(now()) @map("created_at")
+  deliveredAt   DateTime? @map("delivered_at")
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error") @db.Text
+  skippedReason String?   @map("skipped_reason") // set when delivery is intentionally skipped (e.g. too old)
+  externalRef   String?   @map("external_ref") // id the deliverer got back (Lark message_id), for threading replies
+
+  @@index([deliveredAt, createdAt])
+  @@index([orderId])
+  @@map("cs_events")
 }

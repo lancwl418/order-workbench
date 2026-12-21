@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { recordCsEvent } from "@/modules/cs";
 
 const replySchema = z.object({
   content: z.string().min(1).max(10_000),
@@ -41,6 +42,12 @@ export async function POST(
       content: parsed.data.content,
     },
     include: { user: { select: { displayName: true, username: true } } },
+  });
+
+  void recordCsEvent("cs.ticket_replied", ticket.orderId, {
+    ticketId: id,
+    by: reply.user?.displayName || reply.user?.username || session.user?.name || "CS",
+    content: parsed.data.content,
   });
 
   return NextResponse.json(reply, { status: 201 });

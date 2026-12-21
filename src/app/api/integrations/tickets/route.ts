@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { sendCustomerEmail } from "@/lib/email";
 import { generateDesignerTicketEmail } from "@/lib/email-templates";
 import { notifyAngelCsFlagged } from "@/lib/notifications";
+import { recordCsEvent } from "@/modules/cs";
 import { z } from "zod";
 
 /**
@@ -126,6 +127,14 @@ export async function POST(req: NextRequest) {
     undefined,
     createdBy ? `Designer ${createdBy}` : "A designer"
   ).catch(() => {});
+
+  void recordCsEvent("cs.ticket_created", order.id, {
+    ticketId: ticket.id,
+    message,
+    designLabel: design?.label ?? null,
+    designImageUrl: design?.imageUrl ?? null,
+    createdBy: createdBy ?? null,
+  });
 
   // Email the support inbox so CS sees the ticket even away from the workbench.
   const supportInbox = process.env.SUPPORT_INBOX_EMAIL || "support@idea-max.com";

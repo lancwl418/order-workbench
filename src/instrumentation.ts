@@ -5,8 +5,35 @@
 
 const DEFAULT_INTERVAL_MINUTES = 120;
 
+const CS_EVENTS_INTERVAL_MINUTES = 2;
+
+// Customer-service events → Lark (and the daily CS summary). A no-op until the
+// Lark env vars are set; pending events are also retried here.
+function scheduleCsEvents() {
+  if (process.env.CS_EVENTS_DISPATCH_DISABLED === "1") return;
+  const g = globalThis as typeof globalThis & { __csEventsTimer?: NodeJS.Timeout };
+  if (g.__csEventsTimer) return;
+
+  const run = async () => {
+    try {
+      const { dispatchPendingCsEvents, maybeRecordDailyDigest } = await import("@/modules/cs");
+      await maybeRecordDailyDigest();
+      const r = await dispatchPendingCsEvents();
+      if (r.delivered || r.failed || r.expired) {
+        console.log(
+          `[cs-events] delivered=${r.delivered} failed=${r.failed} skipped=${r.skipped} expired=${r.expired}`
+        );
+      }
+    } catch (e) {
+      console.error("[cs-events] failed:", e);
+    }
+  };
+  g.__csEventsTimer = setInterval(run, CS_EVENTS_INTERVAL_MINUTES * 60 * 1000);
+}
+
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  scheduleCsEvents();
   if (process.env.SUPPLIER_STATUS_SYNC_DISABLED === "1") return;
 
   // Survive hot reloads in dev without stacking timers

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { recordCsEvent } from "@/modules/cs";
 
 const updateSchema = z.object({
   status: z.enum(["OPEN", "RESOLVED"]),
@@ -27,10 +28,18 @@ export async function PATCH(
   }
 
   try {
+    const before = await prisma.csTicket.findUnique({ where: { id }, select: { status: true } });
     const ticket = await prisma.csTicket.update({
       where: { id },
       data: { status: parsed.data.status },
     });
+    if (before && before.status !== ticket.status) {
+      void recordCsEvent("cs.ticket_status", ticket.orderId, {
+        ticketId: id,
+        status: ticket.status,
+        by: session.user?.name || "CS",
+      });
+    }
     return NextResponse.json(ticket);
   } catch {
     return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
