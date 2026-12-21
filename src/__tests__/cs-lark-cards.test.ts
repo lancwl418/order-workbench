@@ -166,3 +166,30 @@ describe("order numbers", () => {
     }
   });
 });
+
+describe("flag with a comment", () => {
+  it("puts the comment and real @s on the one flag card", () => {
+    const d = renderCsEvent(
+      "cs.order_flagged",
+      {
+        order: { ...order, orderNumber: "#6249" },
+        data: {
+          by: "Admin",
+          source: "manual",
+          issueType: "others",
+          priority: 5,
+          note: "This is only test @Angel",
+          mentioned: [
+            { name: "Angel", email: "support@idea-max.com" },
+            { name: "Rock", email: null },
+          ],
+        },
+      },
+      app
+    );
+    const text = cardText(d);
+    expect(text).toContain("Order #6249");
+    expect(text).toContain("<at email=support@idea-max.com></at> Rock");
+    expect(text).toContain("This is only test @Angel");
+  });
+});

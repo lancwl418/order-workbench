@@ -42,6 +42,8 @@ export interface CsEventData {
     issueType?: string | null;
     priority?: number | null;
     note?: string | null;
+    /** People @mentioned in the comment written with the flag (one card for both). */
+    mentioned?: { name: string; email: string | null }[];
   };
   "cs.mention": {
     by: string;

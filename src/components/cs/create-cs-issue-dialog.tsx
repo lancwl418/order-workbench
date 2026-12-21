@@ -114,6 +114,8 @@ export function CreateCsIssueDialog({
       const patchBody: Record<string, unknown> = { csFlag: true };
       if (issueType) patchBody.csIssueType = issueType;
       if (priority > 0) patchBody.csPriority = priority;
+      // One Lark card for the flag and its comment (text + @s together).
+      if (comment.trim()) patchBody.flagComment = { content: comment.trim(), mentions };
 
       const res = await fetch(`/api/orders/${selectedOrder.id}`, {
         method: "PATCH",
@@ -132,6 +134,7 @@ export function CreateCsIssueDialog({
               content: comment.trim(),
               attachments: [],
               mentions,
+              withFlag: true,
             }),
           }
         );

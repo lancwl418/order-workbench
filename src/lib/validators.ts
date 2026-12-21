@@ -79,6 +79,17 @@ export const orderUpdateSchema = z.object({
   notes: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
   shippingMethod: z.string().nullable().optional(),
+  /**
+   * Comment written in the same "flag for CS" action. Not stored on the
+   * order; it only goes on the flag's Lark card (the comment itself is saved
+   * by the cs-comments route).
+   */
+  flagComment: z
+    .object({
+      content: z.string().trim().min(1).max(5000),
+      mentions: z.array(z.string()).max(50).default([]),
+    })
+    .optional(),
 });
 
 export const bulkUpdateSchema = z.object({
