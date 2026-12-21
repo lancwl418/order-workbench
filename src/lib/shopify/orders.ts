@@ -212,14 +212,13 @@ export function transformShopifyOrder(shopifyOrder: ShopifyOrder): {
 
       // In-house gangsheet app (Transfer By Size V2): the finished sheet PNGs
       // are written straight onto the line item as `_Gangsheet PNG`, one
-      // property per sheet. Matched by property (not product id) so new
+      // property per sheet (since Dec 15 numbered: `_Gangsheet PNG`,
+      // `_Gangsheet PNG 2`, `_Gangsheet PNG 3`, … — see gangsheetPngUrls). Matched by property (not product id) so new
       // products using the app are picked up automatically. Each file is one
       // built sheet, so the line is sold per sheet — quantity N = N copies
       // (order #6180 shorted a ×2 line before this was flagged).
       if (itemType === "other") {
-        const gangsheetPngs = (lineItem.properties ?? [])
-          .filter((p) => p.name === "_Gangsheet PNG" && p.value)
-          .map((p) => p.value);
+        const gangsheetPngs = gangsheetPngUrls(lineItem.properties ?? []);
         if (gangsheetPngs.length > 0) {
           itemType = "gangsheet";
           soldPerSheet = true;
@@ -308,4 +307,22 @@ function mapShopifyToInternalStatus(
   if (fulfillmentStatus === "fulfilled") return "LABEL_CREATED";
 
   return "OPEN";
+}
+
+const GANGSHEET_PNG_PROPERTY = /^_Gangsheet PNG(?: (\d+))?$/;
+
+/**
+ * Every sheet PNG the gangsheet app wrote on a line item, in sheet order.
+ * Older orders repeat `_Gangsheet PNG`; newer ones number the extra sheets
+ * (`_Gangsheet PNG 2`, `_Gangsheet PNG 3`, …). The unnumbered one is sheet 1.
+ */
+export function gangsheetPngUrls(properties: { name: string; value: string }[]): string[] {
+  return properties
+    .map((p, index) => {
+      const m = GANGSHEET_PNG_PROPERTY.exec((p.name ?? "").trim());
+      return m && p.value ? { url: p.value, sheet: m[1] ? Number(m[1]) : 1, index } : null;
+    })
+    .filter((x): x is { url: string; sheet: number; index: number } => x !== null)
+    .sort((a, b) => a.sheet - b.sheet || a.index - b.index)
+    .map((x) => x.url);
 }
