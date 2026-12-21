@@ -43,7 +43,14 @@ export interface CsEventData {
     priority?: number | null;
     note?: string | null;
   };
-  "cs.mention": { by: string; content: string; mentionedEmails: string[] };
+  "cs.mention": {
+    by: string;
+    content: string;
+    /** People mentioned; email (if linked) is used for a real Lark @ in the CS group. */
+    mentioned?: { name: string; email: string | null }[];
+    /** Older events (before group @) carried only emails. */
+    mentionedEmails?: string[];
+  };
   "cs.customer_responded": {
     responseType: string;
     needByDate?: string | null;
