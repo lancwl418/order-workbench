@@ -13,6 +13,11 @@ const MAX_TEXT = 500;
 const MAX_ORDERS_PER_PERSON = 15;
 const SAFE_EMAIL = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 
+/** Shopify order names already start with "#" ("#6249"); show exactly one. */
+export function orderNo(orderNumber: string): string {
+  return `#${orderNumber.trim().replace(/^#+/, "")}`;
+}
+
 export function clip(text: string | null | undefined, max = MAX_TEXT): string {
   const t = (text ?? "").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
@@ -32,7 +37,7 @@ export function renderCsEvent(
 ): CsDelivery {
   const base = appUrl.replace(/\/$/, "");
   const order = payload.order;
-  const orderLabel = order?.orderNumber ? `#${order.orderNumber}` : "(order)";
+  const orderLabel = order?.orderNumber ? orderNo(order.orderNumber) : "(order)";
   const orderLink = order ? { text: "Open order", url: `${base}/orders/${order.orderId}` } : undefined;
   const queueLink = { text: "CS queue", url: `${base}/cs-queue` };
   const customer = order?.customerName ? `\nCustomer: ${order.customerName}` : "";
@@ -141,7 +146,7 @@ export function renderCsEvent(
       const orderLinks = (orders: { orderId: string; orderNumber: string | null }[]) => {
         const shown = orders
           .slice(0, MAX_ORDERS_PER_PERSON)
-          .map((o) => `[#${o.orderNumber ?? o.orderId.slice(0, 8)}](${base}/orders/${o.orderId})`);
+          .map((o) => `[${o.orderNumber ? orderNo(o.orderNumber) : `#${o.orderId.slice(0, 8)}`}](${base}/orders/${o.orderId})`);
         const more = orders.length - shown.length;
         return shown.join(", ") + (more > 0 ? ` +${more} more` : "");
       };
