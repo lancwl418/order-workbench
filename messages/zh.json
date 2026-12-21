@@ -100,6 +100,9 @@
     "shipping_issue": "物流问题",
     "design_edit": "设计修改",
     "complaint": "投诉",
+    "out_of_stock": "缺货",
+    "refund_request": "退款请求",
+    "quality_defect": "产品质量瑕疵",
     "others": "其他"
   },
   "exception": {
