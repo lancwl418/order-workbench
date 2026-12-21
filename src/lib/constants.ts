@@ -150,6 +150,9 @@ export const CS_ISSUE_TYPES = [
   "shipping_issue",
   "design_edit",
   "complaint",
+  "out_of_stock",
+  "refund_request",
+  "quality_defect",
   "others",
 ] as const;
 
@@ -160,6 +163,9 @@ export const CS_ISSUE_TYPE_LABELS: Record<string, string> = {
   shipping_issue: "Shipping Issue",
   design_edit: "Design Edit",
   complaint: "Complaint",
+  out_of_stock: "Out of Stock",
+  refund_request: "Refund Request",
+  quality_defect: "Product Quality Defect",
   others: "Others",
 };
 

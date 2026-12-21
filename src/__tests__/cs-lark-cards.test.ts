@@ -68,13 +68,32 @@ describe("renderCsEvent", () => {
     expect(cardText(d)).toContain("2026-12-24");
   });
 
+  it("writes cards in English only", () => {
+    const d = renderCsEvent(
+      "cs.order_flagged",
+      { order, data: { by: "Rob", source: "manual", issueType: "size_issue", priority: 3, note: "check" } },
+      app
+    );
+    expect(cardText(d)).not.toMatch(/[\u4e00-\u9fff]/);
+    expect(cardText(d)).toContain("Issue: Size Issue");
+  });
+
+  it("labels the new issue types", () => {
+    const d = renderCsEvent(
+      "cs.order_flagged",
+      { order, data: { by: "Angel", source: "manual", issueType: "quality_defect" } },
+      app
+    );
+    expect(cardText(d)).toContain("Issue: Product Quality Defect");
+  });
+
   it("renders the daily digest without an order", () => {
     const d = renderCsEvent(
       "cs.daily_digest",
       { order: null, data: { date: "2026-12-21", queueOpen: 3, ticketsOpen: 1, oldestTicketHours: 50, responsesWaiting: 0 } },
       app
     );
-    expect(cardText(d)).toContain("2 天");
+    expect(cardText(d)).toContain("2 days");
   });
 });
 

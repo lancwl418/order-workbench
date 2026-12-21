@@ -100,6 +100,9 @@
     "shipping_issue": "Shipping Issue",
     "design_edit": "Design Edit",
     "complaint": "Complaint",
+    "out_of_stock": "Out of Stock",
+    "refund_request": "Refund Request",
+    "quality_defect": "Product Quality Defect",
     "others": "Others"
   },
   "exception": {
